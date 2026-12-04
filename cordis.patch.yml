@@ -1,0 +1,16 @@
+# The bundle installs this row. `insert` is required: without it the loader
+# answers `patch: entry "token-usage" not found` and ignores the block.
+#
+# Routes, credential name, and base URL are discovered from the DSH provider
+# configuration at mount time. Nothing here names this deployment's key.
+- insert:
+    - id: token-usage
+      name: '@kara/dsh-token-usage'
+      config:
+        timeZone: America/Sao_Paulo
+        dataDir: ''
+        refreshSeconds: 60
+        remote:
+          enabled: true
+          timeoutMs: 8000
+          cacheSeconds: 60

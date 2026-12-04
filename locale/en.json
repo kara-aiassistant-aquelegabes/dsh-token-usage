@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Token Usage",
+    "description": "Daily, weekly, and billing-cycle token usage and spend, with the provider's own quota when it exposes one."
+  }
+}
