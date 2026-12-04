@@ -1,0 +1,154 @@
+#!/usr/bin/env node
+/**
+ * Static checks for the bundle.
+ *
+ * No network and no Host: this verifies the manifest, the display resources,
+ * the price profile, the patch row, and that the provider credential never
+ * appears in the package. It is the cheap gate to run before installing.
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const failures = [];
+const warnings = [];
+const checks = [];
+
+function check(label, condition, detail = '') {
+  checks.push(label);
+  if (!condition) failures.push(`${label}${detail ? `: ${detail}` : ''}`);
+}
+
+function warn(label, detail) {
+  warnings.push(`${label}: ${detail}`);
+}
+
+const manifest = readJson('package.json');
+check('manifest name', manifest.name === '@kara/dsh-token-usage');
+check('manifest type module', manifest.type === 'module');
+check('bundle patch declared', manifest.dsh?.bundle?.patch === './cordis.patch.yml');
+check('client platform web', manifest.dsh?.client?.platform === 'web');
+check('client export', typeof manifest.exports?.['./client'] === 'string');
+check('icon export', typeof manifest.exports?.['./icon'] === 'string');
+check('locale export', typeof manifest.exports?.['./locale/*.json'] === 'string');
+check('main entry exists', fs.existsSync(path.join(ROOT, manifest.main)), manifest.main);
+check('client entry exists', fs.existsSync(path.join(ROOT, 'client.js')));
+check('patch exists', fs.existsSync(path.join(ROOT, 'cordis.patch.yml')));
+check('license exists', fs.existsSync(path.join(ROOT, 'LICENSE')));
+check('readme exists', fs.existsSync(path.join(ROOT, 'README.md')));
+
+for (const file of manifest.files ?? []) {
+  if (file.includes('*')) continue;
+  check(`files entry ${file}`, fs.existsSync(path.join(ROOT, file)));
+}
+
+for (const locale of ['en', 'pt-BR']) {
+  const dictionary = readJson(`locale/${locale}.json`);
+  check(`locale ${locale} title`, typeof dictionary?.meta?.title === 'string' && dictionary.meta.title.length > 0);
+  check(`locale ${locale} description`, typeof dictionary?.meta?.description === 'string' && dictionary.meta.description.length > 20);
+}
+
+const iconPath = path.join(ROOT, 'icon.svg');
+if (fs.existsSync(iconPath)) {
+  const icon = fs.readFileSync(iconPath, 'utf8');
+  check('icon is svg', icon.trimStart().startsWith('<svg'));
+  check('icon size', fs.statSync(iconPath).size < 256 * 1024, `${fs.statSync(iconPath).size} bytes`);
+} else {
+  check('icon exists', false);
+}
+
+const patch = fs.readFileSync(path.join(ROOT, 'cordis.patch.yml'), 'utf8');
+check('patch inserts a row', patch.includes('- insert:'));
+check('patch row id', patch.includes('id: token-usage'));
+check('patch package name', patch.includes("name: '@kara/dsh-token-usage'"));
+check('patch has remote block', patch.includes('remote:'));
+check('patch names no credential', !/COMMAND_CODE_GOAT_API_KEY|apiKey|credential:/.test(patch));
+check('patch names no provider host', !/commandcode\.ai/.test(patch));
+
+const profile = readJson('pricing/command-code.json');
+check('profile version', profile?.version === 1);
+check('profile currency', profile?.currency === 'USD');
+check('profile unit', profile?.unit === 1_000_000);
+const models = Object.entries(profile?.models ?? {});
+check('profile has models', models.length > 50, `${models.length}`);
+for (const [id, model] of models) {
+  if (!(typeof model.input === 'number' && typeof model.output === 'number')) failures.push(`profile model ${id} lacks numeric rates`);
+  if (!Array.isArray(model.tiers) || model.tiers.length === 0) failures.push(`profile model ${id} lacks tiers`);
+  for (const tier of model.tiers ?? []) {
+    if (!tier.rates || typeof tier.rates.input !== 'number') failures.push(`profile model ${id} has a broken tier`);
+    if (tier.maxPromptTokens !== null && typeof tier.maxPromptTokens !== 'number') failures.push(`profile model ${id} has a broken tier limit`);
+  }
+  if (model.peak !== null) {
+    const windows = model.peak?.windows;
+    if (!Array.isArray(windows) || windows.length === 0) failures.push(`profile model ${id} has a broken peak`);
+  }
+}
+
+const SAMPLE = ['deepseek/deepseek-v4.1-flash-fast', 'gpt-5.6-luna', 'claude-sonnet-5-5'];
+const uncovered = SAMPLE.filter((id) => profile.models[id] === undefined);
+check('profile covers the common models', uncovered.length === 0, uncovered.join(', '));
+
+const credentials = readCredentials();
+if (credentials.length > 0) {
+  const leaks = [];
+  for (const file of walk(ROOT)) {
+    if (file.endsWith('.json') && file.includes('/pricing/')) continue;
+    const text = fs.readFileSync(file, 'utf8');
+    for (const secret of credentials) {
+      if (text.includes(secret)) {
+        leaks.push(path.relative(ROOT, file));
+        break;
+      }
+    }
+  }
+  check('credentials never appear in the package', leaks.length === 0, leaks.join(', '));
+} else {
+  warn('credential', 'nenhuma credencial encontrada para a checagem de vazamento');
+}
+
+const client = fs.readFileSync(path.join(ROOT, 'client.js'), 'utf8');
+check('client uses the module loader', client.includes('window.__ModuleLoader__.load'));
+check('client registers the main slot', client.includes("name: 'main'"));
+check('client registers the sidebar entry', client.includes("name: 'sidebar.panellist'"));
+check('client uses theme tokens', client.includes('var(--dsw-alias-'));
+check('client does not import Harness packages', !/require\(['"]@deepseek-ai\//.test(client));
+
+console.log(`${checks.length} checagens, ${failures.length} falha(s), ${warnings.length} aviso(s)`);
+for (const warning of warnings) console.log(`aviso: ${warning}`);
+for (const failure of failures) console.log(`falha: ${failure}`);
+process.exit(failures.length === 0 ? 0 : 1);
+
+function readJson(relative) {
+  try {
+    return JSON.parse(fs.readFileSync(path.join(ROOT, relative), 'utf8'));
+  } catch {
+    return null;
+  }
+}
+
+function readCredentials() {
+  try {
+    const text = fs.readFileSync('/root/.dsh/.credentials.yaml', 'utf8');
+    const values = [];
+    for (const match of text.matchAll(/^\s{2}[A-Z][A-Z0-9_]*:\s*(\S+)\s*$/gm)) {
+      const value = match[1].replace(/^['"]|['"]$/g, '');
+      if (value.length >= 20) values.push(value);
+    }
+    return values;
+  } catch {
+    return [];
+  }
+}
+
+function* walk(dir) {
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) {
+      if (entry.name === 'node_modules' || entry.name === '.git') continue;
+      yield* walk(full);
+    } else if (entry.isFile()) {
+      yield full;
+    }
+  }
+}
