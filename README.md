@@ -168,6 +168,21 @@ node scripts/verify-data.mjs    # local logs against the provider summary
 The probe and the data cross-check are development tools for a DSH installation;
 they read the local session store and the DSH credential file.
 
+## Releases
+
+Every release is an annotated tag `v<version>` plus a GitHub Release whose notes
+come from `CHANGELOG.md`. A profile pins `github:owner/repo#v<version>`, so the
+code that runs is a named release rather than whatever the branch held at install
+time.
+
+```sh
+git tag -a v1.0.0 -m "v1.0.0"
+git push origin v1.0.0
+```
+
+Then bump the tag in the consuming profile's dependency line and run
+`pnpm -C ~/.dsh/profiles/web install`.
+
 ## License
 
 MIT. See [LICENSE](./LICENSE).
