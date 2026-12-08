@@ -107,6 +107,32 @@ test('the day series has thirty local days ending today', () => {
   assert.equal(days[days.length - 11].requests, 1);
 });
 
+test('each day carries its own model breakdown', () => {
+  const rows = [
+    row('m1', NOW - 3_600_000, 'deepseek/deepseek-v4.1-flash'),
+    row('m2', NOW - 3_400_000, 'deepseek/deepseek-v4-pro'),
+    row('m3', NOW - 3_200_000, 'deepseek/deepseek-v4.1-flash'),
+  ];
+  const summary = buildSummary({ rows, config, pricer, remote: { status: 'disabled', accounts: {}, errors: {} }, scan, now: NOW });
+  const today = summary.accounts[0].days[summary.accounts[0].days.length - 1];
+  assert.equal(today.requests, 3);
+  assert.equal(today.models.length, 2);
+  const flash = today.models.find((model) => model.model === 'deepseek/deepseek-v4.1-flash');
+  assert.equal(flash.requests, 2);
+  assert.ok(flash.usd > 0);
+  // O dia e o periodo que o contem precisam concordar sobre o mesmo modelo.
+  const cycle = summary.accounts[0].modelsByPeriod.cycle.find((model) => model.model === 'deepseek/deepseek-v4.1-flash');
+  assert.equal(cycle.requests, flash.requests);
+  assert.equal(cycle.tokens.total, flash.tokens.total);
+});
+
+test('a day without usage still reports an empty model list', () => {
+  const summary = buildSummary({ rows: [], config, pricer, remote: { status: 'disabled', accounts: {}, errors: {} }, scan, now: NOW });
+  const days = summary.accounts[0].days;
+  assert.deepEqual(days[0].models, []);
+  assert.equal(days[0].requests, 0);
+});
+
 test('models are grouped, sorted by cost, and unpriced models are flagged', () => {
   const rows = [
     row('m1', NOW - 3_600_000, 'deepseek/deepseek-v4.1-flash'),
@@ -119,7 +145,10 @@ test('models are grouped, sorted by cost, and unpriced models are flagged', () =
   const unknown = models.find((model) => model.model === 'unknown/model');
   assert.equal(unknown.usd, null);
   assert.deepEqual(summary.unpricedModels, ['unknown/model']);
-  assert.ok(summary.notes.some((note) => note.includes('unknown/model')));
+  const unpricedNote = summary.notes.find((note) => note.code === 'noteUnpriced');
+  assert.ok(unpricedNote, 'a nota de modelo sem preco e emitida');
+  assert.equal(unpricedNote.params.models, 'unknown/model');
+  assert.ok(summary.notes.some((note) => note.code === 'noteRemoteDisabled'));
 });
 
 test('an unmapped provider is grouped into the first account', () => {

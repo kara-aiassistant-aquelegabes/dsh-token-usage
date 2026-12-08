@@ -95,6 +95,28 @@ rest still come from discovery:
 `fallbackCaps` is only for the case where the remote API never answered and the
 last good snapshot is gone. With a snapshot, the panel uses the provider caps.
 
+## Picking a day
+
+Every bar in the 30-day chart is a button. Picking one switches the page to that
+day: a card below the chart shows its cost, how much of the series it is, which
+day it is out of 30, its requests and tokens, and the model that cost the most
+there. The table below the card lists only the models used on that day.
+
+Picking the same bar again, or "Ver o período", returns to the period tabs.
+Keyboard users reach every bar with Tab and open it with Enter or Space.
+
+The day breakdown comes in the same payload as the rest of the summary
+(`accounts[0].days[].models`), so opening a day costs no extra request. A day and
+the period that contains it are computed in the same pass and always agree.
+
+## Language
+
+The header has a language selector with Português (BR) and English. The panel
+starts in the Harness locale and remembers the choice per browser
+(`localStorage`, key `token-usage:language`). Every visible string goes through
+the panel dictionary, including the notes about the official reading and the
+models without a price.
+
 ## How the numbers are built
 
 1. On mount the Host lists the session logs, skips every session whose log did
@@ -176,8 +198,8 @@ code that runs is a named release rather than whatever the branch held at instal
 time.
 
 ```sh
-git tag -a v1.0.0 -m "v1.0.0"
-git push origin v1.0.0
+git tag -a v1.1.0 -m "v1.1.0"
+git push origin v1.1.0
 ```
 
 Then bump the tag in the consuming profile's dependency line and run

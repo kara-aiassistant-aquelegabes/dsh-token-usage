@@ -80,6 +80,23 @@ window.__ModuleLoader__.load({
       purchased: 'purchased',
       free: 'free',
       unknownModel: 'unpriced model',
+      language: 'Language',
+      daySelected: 'Selected day',
+      dayClear: 'Show period',
+      dayShare: '{value} of the series',
+      dayPosition: 'day {index} of {total}',
+      dayModels: '{value} of {total} models',
+      callsCount: '{value} calls',
+      dayMostExpensive: 'Most expensive model',
+      dayNoModels: 'No usage on this day.',
+      dayAria: '{date}, {value}',
+      dayTableHint: 'Models used only on this day',
+      noteRemoteError: 'The official reading is unavailable: the quota shown is the last known value or the local estimate.',
+      noteRemoteStale: 'The official reading failed; quota numbers may be out of date.',
+      noteRemoteDisabled: 'The official reading is off in the configuration; only the local measurement is available.',
+      noteUnpriced: 'No price in the profile: {models}. Tokens count, cost does not.',
+      noteScanError: 'The log scan failed; the per-model breakdown may be incomplete.',
+      noteScanErrors: '{value} sessions could not be read.',
     };
 
     const ptBR = {
@@ -141,6 +158,23 @@ window.__ModuleLoader__.load({
       purchased: 'comprado',
       free: 'grátis',
       unknownModel: 'modelo sem preço',
+      language: 'Idioma',
+      daySelected: 'Dia selecionado',
+      dayClear: 'Ver o período',
+      dayShare: '{value} da série',
+      dayPosition: 'dia {index} de {total}',
+      dayModels: '{value} de {total} modelos',
+      callsCount: '{value} chamadas',
+      dayMostExpensive: 'Modelo mais caro',
+      dayNoModels: 'Sem uso neste dia.',
+      dayAria: '{date}, {value}',
+      dayTableHint: 'Modelos usados só neste dia',
+      noteRemoteError: 'A leitura oficial está indisponível: a cota exibida é a última conhecida ou a estimativa local.',
+      noteRemoteStale: 'A leitura oficial falhou; os números de cota podem estar desatualizados.',
+      noteRemoteDisabled: 'A leitura oficial está desligada na configuração; só a medição local está disponível.',
+      noteUnpriced: 'Sem preço no perfil: {models}. Os tokens contam, o custo não.',
+      noteScanError: 'A varredura dos logs falhou; a quebra por modelo pode estar incompleta.',
+      noteScanErrors: '{value} sessões não puderam ser lidas.',
     };
 
     const styles = {
@@ -202,7 +236,9 @@ window.__ModuleLoader__.load({
         lineHeight: '26px',
         padding: '0 10px',
         borderRadius: 7,
-        border: '1px solid transparent',
+        borderWidth: 1,
+        borderStyle: 'solid',
+        borderColor: 'transparent',
         background: 'transparent',
         color: 'var(--dsw-alias-label-secondary)',
         cursor: 'pointer',
@@ -210,6 +246,8 @@ window.__ModuleLoader__.load({
       tabActive: {
         color: 'var(--dsw-alias-label-primary)',
         background: 'var(--dsw-alias-bg-layer-2)',
+        // `border` from `tab` is a shorthand, so the active state overrides the
+        // color only; mixing the two would warn on every rerender.
         borderColor: 'var(--dsw-alias-border-l1)',
       },
       button: {
@@ -343,16 +381,161 @@ window.__ModuleLoader__.load({
       return matches;
     }
 
+    /**
+     * The two languages this panel ships, in the order the selector shows them.
+     *
+     * The panel follows the Host locale until someone picks one here; that
+     * choice is remembered for the next visit.
+     */
+    const LANGUAGES = [
+      { id: 'pt-BR', label: 'Português (BR)' },
+      { id: 'en', label: 'English' },
+    ];
+    const LANGUAGE_KEY = 'token-usage:language';
+
+    /** @returns {string|null} */
+    function readSavedLanguage() {
+      try {
+        const value = window.localStorage.getItem(LANGUAGE_KEY);
+        return LANGUAGES.some((language) => language.id === value) ? value : null;
+      } catch {
+        return null;
+      }
+    }
+
+    /** @param {string} id */
+    function saveLanguage(id) {
+      try {
+        window.localStorage.setItem(LANGUAGE_KEY, id);
+      } catch {
+        /* a private window can refuse storage; the panel still works this session */
+      }
+    }
+
+    /**
+     * Language selector.
+     *
+     * A plain button that opens a small list, so it needs no stylesheet and no
+     * Harness primitive: the panel renders inside the shell with inline styles
+     * only. The menu closes on pick, on a click outside and on Escape.
+     */
+    function LanguagePicker(props) {
+      const { value, onChange, label } = props;
+      const [open, setOpen] = React.useState(false);
+      const box = React.useRef(null);
+      const active = LANGUAGES.find((language) => language.id === value) ?? LANGUAGES[0];
+
+      React.useEffect(() => {
+        if (!open) return undefined;
+        const onPointer = (event) => {
+          if (box.current !== null && !box.current.contains(event.target)) setOpen(false);
+        };
+        const onKey = (event) => {
+          if (event.key === 'Escape') setOpen(false);
+        };
+        document.addEventListener('mousedown', onPointer);
+        document.addEventListener('keydown', onKey);
+        return () => {
+          document.removeEventListener('mousedown', onPointer);
+          document.removeEventListener('keydown', onKey);
+        };
+      }, [open]);
+
+      return h(
+        'div',
+        { ref: box, style: { position: 'relative', display: 'inline-flex' } },
+        h(
+          'button',
+          {
+            type: 'button',
+            style: { ...styles.button, display: 'inline-flex', alignItems: 'center', gap: 6 },
+            'aria-label': label,
+            'aria-haspopup': 'listbox',
+            'aria-expanded': open,
+            title: label,
+            onClick: () => setOpen((current) => !current),
+          },
+          h('span', { 'aria-hidden': true, style: { fontSize: 13, lineHeight: 1 } }, '🌐'),
+          active.label,
+        ),
+        open
+          ? h(
+              'ul',
+              {
+                role: 'listbox',
+                'aria-label': label,
+                style: {
+                  position: 'absolute',
+                  top: 'calc(100% + 6px)',
+                  right: 0,
+                  zIndex: 30,
+                  margin: 0,
+                  padding: 4,
+                  minWidth: 150,
+                  listStyle: 'none',
+                  border: '1px solid var(--dsw-alias-border-l2)',
+                  borderRadius: 8,
+                  background: 'var(--dsw-alias-bg-layer-1)',
+                  boxShadow: '0 8px 24px rgba(0, 0, 0, 0.16)',
+                },
+              },
+              LANGUAGES.map((language) =>
+                h(
+                  'li',
+                  {
+                    key: language.id,
+                    role: 'option',
+                    'aria-selected': language.id === value,
+                    style: {
+                      padding: '6px 10px',
+                      borderRadius: 6,
+                      cursor: 'pointer',
+                      fontSize: 12.5,
+                      lineHeight: 1.5,
+                      color: 'var(--dsw-alias-label-primary)',
+                      background: language.id === value ? 'var(--dsw-alias-bg-layer-2)' : 'transparent',
+                    },
+                    onClick: () => {
+                      onChange(language.id);
+                      setOpen(false);
+                    },
+                  },
+                  language.label,
+                ),
+              ),
+            )
+          : null,
+      );
+    }
+
     function Panel(props) {
-      const t = props.t;
-      const locale = typeof props.locale === 'string' && props.locale.length > 0 ? props.locale : 'pt-BR';
+      const hostT = props.t;
+      const [language, setLanguage] = React.useState(() => readSavedLanguage() ?? props.locale ?? 'pt-BR');
+      // The dictionary of the chosen language, with the module dictionary as
+      // the fallback for any key not yet translated.
+      const dictionary = language === 'en' ? en : ptBR;
+      const t = React.useCallback(
+        (key, params) => {
+          const template = dictionary[key] ?? hostT(key, params) ?? key;
+          if (params === undefined || typeof template !== 'string') return template;
+          return template.replace(/\{(\w+)\}/g, (match, name) => (name in params ? String(params[name]) : match));
+        },
+        [dictionary, hostT],
+      );
+      const locale = language === 'en' ? 'en' : language;
       const refreshSeconds = Number(props.refreshSeconds) > 0 ? Number(props.refreshSeconds) : 60;
       const [data, setData] = React.useState(null);
       const [error, setError] = React.useState(null);
       const [loading, setLoading] = React.useState(true);
       const [period, setPeriod] = React.useState('cycle');
+      const [selectedDay, setSelectedDay] = React.useState(null);
       const [tick, setTick] = React.useState(0);
       const narrow = useMediaQuery('(max-width: 700px)');
+
+      const chooseLanguage = (id) => {
+        setLanguage(id);
+        saveLanguage(id);
+      };
 
       const load = React.useCallback(
         async (signal) => {
@@ -440,6 +623,12 @@ window.__ModuleLoader__.load({
         const [year, month, date] = value.slice(0, 10).split('-');
         return `${date}/${month}`;
       };
+      // The weekday matters when a single day is opened: "sexta, 05/12".
+      const fullDay = (value) => {
+        const parsed = typeof value === 'string' ? Date.parse(`${value.slice(0, 10)}T12:00:00`) : NaN;
+        if (!Number.isFinite(parsed)) return day(value);
+        return new Intl.DateTimeFormat(locale, { weekday: 'short', day: '2-digit', month: '2-digit' }).format(parsed);
+      };
       const stamp = (value) => {
         const parsed = typeof value === 'number' ? value : typeof value === 'string' ? Date.parse(value) : NaN;
         if (!Number.isFinite(parsed)) return '—';
@@ -460,8 +649,14 @@ window.__ModuleLoader__.load({
       const periodTabs = ['today', 'last7', 'cycle', 'all'];
       const periodLabel = (id) => (id === 'today' ? t('today') : id === 'last7' ? t('last7') : id === 'cycle' ? t('monthly') : t('all'));
       const periods = account?.periods ?? null;
-      const models = account?.modelsByPeriod?.[period] ?? [];
-      const maxBar = Math.max(0, ...(account?.days ?? []).map((item) => item.usd ?? 0));
+      const days = account?.days ?? [];
+      // The day picked in the chart wins over the period tabs; picking one again
+      // clears it, and so does the "show period" button.
+      const dayEntry = selectedDay === null ? null : days.find((item) => item.date === selectedDay) ?? null;
+      const models = dayEntry !== null ? dayEntry.models : account?.modelsByPeriod?.[period] ?? [];
+      const tableLabel = dayEntry !== null ? fullDay(dayEntry.date) : t('period');
+      const seriesTotal = days.reduce((sum, item) => sum + (item.usd ?? 0), 0);
+      const maxBar = Math.max(0, ...days.map((item) => item.usd ?? 0));
       const periodsCards = periods
         ? [
             { id: 'today', label: t('today'), value: periods.today },
@@ -514,6 +709,7 @@ window.__ModuleLoader__.load({
           statusLabel,
         ),
         h('span', { style: styles.note }, data.remote?.fetchedAt ? t('updated', { value: duration(ago) }) : t('statusDisabled')),
+        h(LanguagePicker, { value: language, onChange: chooseLanguage, label: t('language') }),
         h(
           'button',
           {
@@ -662,8 +858,43 @@ window.__ModuleLoader__.load({
                       h('h2', { style: styles.sectionTitle }, t('daySeries')),
                       h('span', { style: styles.sectionHint }, t('daySeriesHint')),
                     ),
-                    h(DayChart, { days: account.days ?? [], max: maxBar, locale, money, tokens, day, narrow }),
+                    h(DayChart, {
+                      days,
+                      max: maxBar,
+                      money,
+                      tokens,
+                      exactTokens,
+                      day,
+                      fullDay,
+                      narrow,
+                      t,
+                      selected: selectedDay,
+                      onSelect: (date) => setSelectedDay((current) => (current === date ? null : date)),
+                    }),
                   ),
+                  dayEntry !== null
+                    ? h(
+                        'div',
+                        { style: styles.section },
+                        h(DayDetail, {
+                          day: dayEntry,
+                          seriesTotal,
+                          dayCount: days.length,
+                          money,
+                          tokens,
+                          exactTokens,
+                          fullDay,
+                          t,
+                          locale,
+                          narrow,
+                          onClear: () => setSelectedDay(null),
+                          positionOf: (date) => {
+                            const index = days.findIndex((item) => item.date === date);
+                            return index < 0 ? null : index + 1;
+                          },
+                        }),
+                      )
+                    : null,
                   h(
                     'div',
                     { style: styles.section },
@@ -677,7 +908,8 @@ window.__ModuleLoader__.load({
                           gap: narrow ? 6 : 10,
                         },
                       },
-                      h('h2', { style: styles.sectionTitle }, t('period')),
+                      h('h2', { style: styles.sectionTitle }, tableLabel),
+                      dayEntry !== null ? h('span', { style: styles.sectionHint }, t('dayTableHint')) : null,
                       h(
                         'div',
                         {
@@ -686,8 +918,10 @@ window.__ModuleLoader__.load({
                             marginLeft: narrow ? 0 : 'auto',
                             width: narrow ? '100%' : 'auto',
                             justifyContent: narrow ? 'flex-start' : 'flex-end',
+                            opacity: dayEntry !== null ? 0.5 : 1,
                           },
                           role: 'tablist',
+                          'aria-disabled': dayEntry !== null,
                         },
                         periodTabs.map((id) =>
                           h(
@@ -696,9 +930,12 @@ window.__ModuleLoader__.load({
                               key: id,
                               type: 'button',
                               role: 'tab',
-                              'aria-selected': period === id,
-                              style: period === id ? { ...styles.tab, ...styles.tabActive } : styles.tab,
-                              onClick: () => setPeriod(id),
+                              'aria-selected': dayEntry === null && period === id,
+                              style: dayEntry === null && period === id ? { ...styles.tab, ...styles.tabActive } : styles.tab,
+                              onClick: () => {
+                                setSelectedDay(null);
+                                setPeriod(id);
+                              },
                             },
                             periodLabel(id),
                           ),
@@ -706,14 +943,25 @@ window.__ModuleLoader__.load({
                       ),
                     ),
                     models.length === 0
-                      ? h('p', { style: styles.note }, t('noModels'))
-                      : h(ModelTable, { models, total: periods?.[period]?.localUsd ?? 0, t, money, tokens, exactTokens, locale, narrow }),
+                      ? h('p', { style: styles.note }, dayEntry !== null ? t('dayNoModels') : t('noModels'))
+                      : h(ModelTable, {
+                          models,
+                          total: dayEntry !== null ? dayEntry.usd : periods?.[period]?.localUsd ?? 0,
+                          t,
+                          money,
+                          tokens,
+                          exactTokens,
+                          locale,
+                          narrow,
+                        }),
                   ),
                 ),
             h(
               'div',
               { style: { display: 'grid', gap: 6, marginTop: 4 } },
-              (data.notes ?? []).map((note, index) => h('p', { key: index, style: styles.note }, note)),
+              (data.notes ?? []).map((note, index) =>
+                h('p', { key: index, style: styles.note }, typeof note === 'string' ? note : t(note.code, note.params)),
+              ),
               h('p', { style: styles.note }, data.remote?.status === 'ok' || data.remote?.status === 'stale' ? t('footerProvider') : t('footerLocal')),
               h('p', { style: styles.note }, t('footerAlpha')),
               h('p', { style: styles.note }, t('privacy')),
@@ -723,13 +971,22 @@ window.__ModuleLoader__.load({
       );
     }
 
+    /**
+     * The 30-day bar chart.
+     *
+     * Every bar is a button because picking one is the whole point: the day
+     * that is open stays highlighted and the rest of the page follows it.
+     * Keyboard access comes from the native button, and each one announces the
+     * day and the amount.
+     */
     function DayChart(props) {
-      const { days, max, money, tokens, day, narrow } = props;
+      const { days, max, money, tokens, day, fullDay, narrow, t, selected, onSelect } = props;
       if (days.length === 0) return null;
       const todayKey = days[days.length - 1]?.date;
       const height = narrow ? 110 : 140;
       const last = days.length - 1;
       const labels = [...new Set([0, Math.round(last / 3), Math.round((last * 2) / 3), last])];
+      const anySelected = typeof selected === 'string' && selected.length > 0;
       return h(
         'div',
         { style: { display: 'grid', gap: 4 } },
@@ -744,28 +1001,63 @@ window.__ModuleLoader__.load({
               paddingTop: 4,
               borderBottom: '1px solid var(--dsw-alias-border-l1)',
             },
-            role: 'img',
-            'aria-label': 'daily usage',
+            role: 'group',
+            'aria-label': t('daySeries'),
           },
           days.map((item) => {
             const pct = max > 0 ? Math.max(item.usd > 0 ? 2 : 0, Math.round((item.usd / max) * 100)) : 0;
+            const isSelected = item.date === selected;
+            const isToday = item.date === todayKey;
+            const fill = isSelected
+              ? 'var(--dsw-alias-brand-primary)'
+              : isToday
+                ? 'var(--dsw-alias-brand-primary)'
+                : 'color-mix(in srgb, var(--dsw-alias-brand-primary) 45%, transparent)';
+            const summary = t('dayAria', { date: fullDay(item.date), value: money(item.usd) });
             return h(
-              'div',
+              'button',
               {
                 key: item.date,
-                title: `${item.date}: ${money(item.usd)} · ${tokens(item.tokens.total)} tokens`,
-                style: { flex: '1 1 0', minWidth: 0, height: '100%', display: 'flex', alignItems: 'flex-end' },
-              },
-              h('div', {
+                type: 'button',
+                title: `${fullDay(item.date)}: ${money(item.usd)} · ${tokens(item.tokens.total)} tokens`,
+                'aria-label': summary,
+                'aria-pressed': isSelected,
+                'data-day': item.date,
                 style: {
+                  flex: '1 1 0',
+                  minWidth: 0,
+                  height: '100%',
+                  display: 'flex',
+                  alignItems: 'flex-end',
+                  padding: 0,
+                  border: 'none',
+                  borderRadius: 3,
+                  // A selected bar sits on the layer token, so the pick is
+                  // visible even when the bar itself is almost empty.
+                  background: isSelected ? 'var(--dsw-alias-bg-layer-2)' : 'transparent',
+                  // Only the picked or hovered bar reacts; the chart stays calm.
+                  opacity: !anySelected || isSelected ? 1 : 0.55,
+                  cursor: 'pointer',
+                  transition: 'opacity 120ms ease, background 120ms ease',
+                  outlineOffset: 2,
+                },
+                onClick: () => onSelect?.(item.date),
+                onMouseEnter: (event) => {
+                  event.currentTarget.style.background = 'var(--dsw-alias-bg-layer-2)';
+                },
+                onMouseLeave: (event) => {
+                  event.currentTarget.style.background = isSelected ? 'var(--dsw-alias-bg-layer-2)' : 'transparent';
+                },
+              },
+              h('span', {
+                style: {
+                  display: 'block',
                   width: '100%',
                   height: `${pct}%`,
                   minHeight: item.usd > 0 ? 2 : 0,
                   borderRadius: '2px 2px 0 0',
-                  background:
-                    item.date === todayKey
-                      ? 'var(--dsw-alias-brand-primary)'
-                      : 'color-mix(in srgb, var(--dsw-alias-brand-primary) 45%, transparent)',
+                  background: fill,
+                  boxShadow: isSelected ? '0 0 0 1.5px var(--dsw-alias-brand-primary)' : 'none',
                 },
               }),
             );
@@ -786,6 +1078,104 @@ window.__ModuleLoader__.load({
         ),
       );
     }
+
+    /**
+     * The open day, in its own card below the chart.
+     *
+     * It restates the day's totals and names the most expensive model, so the
+     * answer is readable without scrolling back up to the chart.
+     */
+    function DayDetail(props) {
+      const { day: entry, seriesTotal, dayCount, money, tokens, exactTokens, fullDay, t, locale, narrow, onClear, positionOf } = props;
+      const likeCard = { ...styles.card, display: 'grid', gap: 10 };
+      const share = seriesTotal > 0 ? entry.usd / seriesTotal : 0;
+      const models = Array.isArray(entry.models) ? entry.models : [];
+      const withUsage = models.filter((model) => model.requests > 0).length;
+      const top = models.length > 0 ? models[0] : null;
+      // Which of the 30 days this one is, counted from the oldest bar.
+      const position = typeof positionOf === 'function' ? positionOf(entry.date) : null;
+
+      return h(
+        'div',
+        { style: likeCard },
+        h(
+          'div',
+          { style: { display: 'flex', alignItems: 'baseline', gap: 10, flexWrap: 'wrap' } },
+          h('div', { style: styles.cardLabel }, t('daySelected')),
+          h('div', { style: { fontSize: 14, fontWeight: 600 } }, fullDay(entry.date)),
+          h(
+            'button',
+            {
+              type: 'button',
+              style: { ...styles.tab, ...styles.tabActive, marginLeft: narrow ? 0 : 'auto' },
+              onClick: onClear,
+            },
+            t('dayClear'),
+          ),
+        ),
+        h(
+          'div',
+          { style: { ...styles.grid4, gap: 10 } },
+          h(
+            'div',
+            null,
+            h('div', { style: styles.cardLabel }, t('cost')),
+            h('div', { style: { ...styles.money, marginTop: 2 } }, money(entry.usd)),
+            h(
+              'div',
+              { style: styles.meta },
+              h('span', null, seriesTotal > 0 ? t('dayShare', { value: percentOf(share) }) : '—'),
+              position === null ? null : h('span', null, t('dayPosition', { index: position, total: dayCount })),
+            ),
+          ),
+          h(
+            'div',
+            null,
+            h('div', { style: styles.cardLabel }, t('requests')),
+            h('div', { style: { ...styles.money, marginTop: 2 } }, new Intl.NumberFormat(locale ?? 'pt-BR').format(entry.requests)),
+            h(
+              'div',
+              { style: styles.meta },
+              h('span', null, models.length === 0 ? t('dayNoModels') : t('dayModels', { value: withUsage, total: models.length })),
+            ),
+          ),
+          h(
+            'div',
+            null,
+            h('div', { style: styles.cardLabel }, t('tokens')),
+            h('div', { style: { ...styles.money, marginTop: 2 }, title: exactTokens(entry.tokens.total) }, tokens(entry.tokens.total)),
+            h(
+              'div',
+              { style: styles.meta },
+              h('span', { title: exactTokens(entry.tokens.input) }, `${t('input')} ${tokens(entry.tokens.input)}`),
+              h('span', { title: exactTokens(entry.tokens.output) }, `${t('output')} ${tokens(entry.tokens.output)}`),
+            ),
+          ),
+          h(
+            'div',
+            null,
+            h('div', { style: styles.cardLabel }, t('dayMostExpensive')),
+            h(
+              'div',
+              { style: { ...styles.money, marginTop: 2, fontSize: 14, overflowWrap: 'anywhere', fontFamily: 'var(--dsw-font-mono, ui-monospace, Menlo, monospace)' } },
+              top === null ? '—' : top.model,
+            ),
+            h(
+              'div',
+              { style: styles.meta },
+              h('span', null, top === null ? '—' : money(top.usd)),
+              h('span', null, top === null ? '' : t('callsCount', { value: new Intl.NumberFormat(locale ?? 'pt-BR').format(top.requests) })),
+            ),
+          ),
+        ),
+      );
+    }
+
+    /** @param {number} value */
+    function percentOf(value) {
+      return `${Math.round((value ?? 0) * 100)}%`;
+    }
+
 
     function ModelTable(props) {
       const { models, total, t, money, tokens, exactTokens, narrow } = props;
