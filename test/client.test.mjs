@@ -102,3 +102,56 @@ test('the panel component runs its hooks and returns the loading shell', async (
   assert.equal(tree.type, 'section');
   assert.equal(tree.props['data-token-usage-panel'], true);
 });
+
+/**
+ * Walk a rendered tree and collect every node that satisfies a predicate.
+ *
+ * The stub element is `{ type, props }`, so a plain recursive walk is enough
+ * to prove which controls the panel actually puts on screen.
+ */
+function walk(node, predicate, found = []) {
+  if (node === null || node === undefined || typeof node !== 'object') return found;
+  if (Array.isArray(node)) {
+    for (const child of node) walk(child, predicate, found);
+    return found;
+  }
+  if (predicate(node)) found.push(node);
+  const children = node.props?.children;
+  if (children !== undefined) walk(children, predicate, found);
+  return found;
+}
+
+test('both dictionaries carry the day and language keys', async () => {
+  const { apply } = await loadClient();
+  const dictionaries = {};
+  const { ctx, registrations } = fakeContext();
+  ctx.locale.register = (namespace, dicts) => {
+    dictionaries[namespace] = dicts;
+    return () => {};
+  };
+  apply(ctx, { refreshSeconds: 60 });
+  assert.ok(dictionaries['token-usage'], 'o painel registra os dicionarios');
+
+  const { en: english, 'pt-BR': portuguese } = dictionaries['token-usage'];
+  // A key present in one dictionary and missing in the other would fall back to
+  // the raw key name on screen, so both must agree.
+  assert.deepEqual(Object.keys(english).sort(), Object.keys(portuguese).sort());
+
+  for (const key of ['daySelected', 'dayClear', 'dayPosition', 'dayModels', 'noteRemoteError', 'language']) {
+    assert.equal(typeof english[key], 'string', `en tem ${key}`);
+    assert.equal(typeof portuguese[key], 'string', `pt-BR tem ${key}`);
+  }
+  assert.equal(portuguese.language, 'Idioma');
+  assert.equal(english.language, 'Language');
+});
+
+test('the panel renders no day bar before the first payload', async () => {
+  const { apply } = await loadClient();
+  const { ctx, registrations } = fakeContext();
+  apply(ctx, { refreshSeconds: 60 });
+  const panel = registrations.find((item) => item.options.name === 'main');
+  const tree = panel.component(panel.options.inject());
+  assert.equal(tree.type, 'section');
+  assert.equal(walk(tree, (node) => node.props?.['data-day'] !== undefined).length, 0);
+});
+

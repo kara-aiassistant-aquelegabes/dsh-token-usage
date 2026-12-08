@@ -114,6 +114,17 @@ check('client registers the sidebar entry', client.includes("name: 'sidebar.pane
 check('client uses theme tokens', client.includes('var(--dsw-alias-'));
 check('client does not import Harness packages', !/require\(['"]@deepseek-ai\//.test(client));
 
+// The day drill-down and the language selector are the 1.1 features; a
+// regression here is invisible until someone clicks a bar.
+check('client has clickable day bars', client.includes("'data-day': item.date"));
+check('client marks the picked bar', client.includes("'aria-pressed': isSelected"));
+check('client renders the day card', client.includes('function DayDetail'));
+check('client has a language selector', client.includes('function LanguagePicker'));
+check('client offers both languages', client.includes("label: 'Português (BR)'") && client.includes("label: 'English'"));
+check('client remembers the language', client.includes('token-usage:language'));
+const summarySource = fs.readFileSync(path.join(ROOT, 'lib/summary.js'), 'utf8');
+check('summary notes are codes, not sentences', !summarySource.includes('Leitura oficial indispon'));
+
 console.log(`${checks.length} checagens, ${failures.length} falha(s), ${warnings.length} aviso(s)`);
 for (const warning of warnings) console.log(`aviso: ${warning}`);
 for (const failure of failures) console.log(`falha: ${failure}`);
