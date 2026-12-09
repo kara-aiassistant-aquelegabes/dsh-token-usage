@@ -16,8 +16,10 @@ On-demand credit, the MOAT member prices and a provider picker.
   `memberRates` block per discounted model, read from
   `https://commandcode.ai/moat` by `scripts/build-pricing.mjs --moat-fetch`. The
   panel prices the cycle's member-model calls at both published rates and reports
-  the difference. The `applied` verdict is only given when the provider's own plan
-  spend matches the member price within 15%.
+  the difference as an **estimate against the list price**. The account API has no
+  route for what the membership saved (`/alpha/moat/summary` and friends are 404),
+  so the only claim the panel makes is arithmetical. The `applied` verdict is given
+  only when the provider's own plan spend matches the member price within 15%.
 - **Credit history.** `$DSH_HOME/token-usage/credits.json` keeps one entry per
   account and cycle, because the provider has no statement route and its summary
   ignores any `since` inside the cycle. Capped at `remote.cyclesKept`.
