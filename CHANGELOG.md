@@ -4,6 +4,15 @@ Every release is an annotated tag `v<version>` with a GitHub Release whose notes
 come from the matching section of this file. The profile pins
 `github:owner/repo#v<version>`, so the running code is always a named release.
 
+## 1.2.1 — 2026-12-09
+
+Wording only.
+
+- The membership card and the documentation now state the saving as an estimate
+  against the published list price, instead of reading like a provider-confirmed
+  figure. The account API has no route for what the membership saved, and this
+  release says so where the number is shown.
+
 ## 1.2.0 — 2026-12-09
 
 On-demand credit, the MOAT member prices and a provider picker.
