@@ -21,7 +21,7 @@ import { fileURLToPath } from 'node:url';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, '..');
-const DEFAULT_SOURCE = '/app/data/command-code/dados/registry.json';
+const DEFAULT_SOURCE = '/app/data/command-code/data/registry.json';
 const OUT = path.join(ROOT, 'pricing', 'command-code.json');
 const DOCS = 'https://commandcode.ai/docs/plans/goat';
 
