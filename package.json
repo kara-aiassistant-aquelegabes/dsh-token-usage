@@ -1,6 +1,6 @@
 {
   "name": "@kara/dsh-token-usage",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "Token usage and spend panel for Command Code plans in DeepSeek Harness: 5-hour, weekly and billing-cycle quota, on-demand credit, MOAT member prices, a daily and per-model breakdown, and one view per discovered provider.",
   "type": "module",
   "main": "lib/index.js",
