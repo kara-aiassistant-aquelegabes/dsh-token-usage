@@ -4,6 +4,36 @@ Every release is an annotated tag `v<version>` with a GitHub Release whose notes
 come from the matching section of this file. The profile pins
 `github:owner/repo#v<version>`, so the running code is always a named release.
 
+## 1.2.0 — 2026-12-09
+
+On-demand credit, the MOAT member prices and a provider picker.
+
+- **Bought credit.** The panel shows the purchased balance, how much of the cycle
+  spend came from it, and that share of the cycle. The provider splits its spend
+  into plan, purchased and free buckets in the summary; the panel now reads that
+  split instead of hiding it.
+- **MOAT.** `pricing/command-code.json` gains `membership`, `priceKeys` and a
+  `memberRates` block per discounted model, read from
+  `https://commandcode.ai/moat` by `scripts/build-pricing.mjs --moat-fetch`. The
+  panel prices the cycle's member-model calls at both published rates and reports
+  the difference. The `applied` verdict is only given when the provider's own plan
+  spend matches the member price within 15%.
+- **Credit history.** `$DSH_HOME/token-usage/credits.json` keeps one entry per
+  account and cycle, because the provider has no statement route and its summary
+  ignores any `since` inside the cycle. Capped at `remote.cyclesKept`.
+- **Provider picker.** With more than one discovered account, the header gains a
+  `Provider` control beside the language one. The choice is remembered per browser
+  and falls back to the first account with usage. A single account renders exactly
+  the header it had before.
+- **Payload.** Every account view now carries `adapter`, `remoteStatus`,
+  `credentialConfigured`, `hasUsage`, `purchased`, `cycleTotals`, `moat`, `cycles`,
+  `reconciliation`, `unpricedModels` and its own `notes`. The top-level
+  `reconciliation` and the unpriced-model note moved into the account, because a
+  second account would otherwise inherit the first one's numbers. A client from
+  1.1.0 in cache keeps working; it just does not show the today reconciliation line
+  until the page is reloaded.
+- `/token-usage/health` reports `creditsHistory: { enabled, cycles }`.
+
 ## 1.1.0 — 2026-12-09
 
 Day drill-down and a language selector. Proposed by

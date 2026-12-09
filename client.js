@@ -37,7 +37,7 @@ window.__ModuleLoader__.load({
       resetsIn: 'resets in {value}',
       resetsSoon: 'waiting for the next request',
       noCap: 'no cap configured',
-      provider: 'provider',
+      provider: 'Provider',
       estimate: 'estimate',
       stale: 'provider (stale)',
       local: 'local only',
@@ -97,6 +97,30 @@ window.__ModuleLoader__.load({
       noteUnpriced: 'No price in the profile: {models}. Tokens count, cost does not.',
       noteScanError: 'The log scan failed; the per-model breakdown may be incomplete.',
       noteScanErrors: '{value} sessions could not be read.',
+      notePurchasedFromSummary: 'Purchased credit paid part of this cycle. The provider has no purchase list, so this is the spend, not the top-ups.',
+      notePurchasedFromBalance: 'Only the purchased balance is available; the provider did not say how much of it the cycle used.',
+      purchased: 'Bought',
+      purchasedHint: 'Credit bought on demand, separate from the plan pool.',
+      purchasedTitle: 'Bought credit',
+      purchasedLeft: 'left',
+      purchasedRemaining: 'Balance',
+      purchasedSpent: 'Used in the cycle',
+      purchasedNone: 'Not used in this cycle',
+      purchasedShare: '{value} of the cycle spend',
+      moatSaved: 'saved by membership',
+      moatApplied: 'applied',
+      moatEstimate: 'estimate',
+      moatEstimateHint: 'Local estimate: these calls priced at both published rates.',
+      moatAppliedHint: 'The provider plan spend matches the member price, so the membership is paying off.',
+      moatCalls: '{value} calls',
+      moatNoCalls: 'no member model in this cycle',
+      moatListPrice: 'Without membership',
+      moatMemberPrice: 'With membership',
+      moatSubscription: 'Subscription {value} per month',
+      cycles: 'Cycles',
+      cyclesHint: 'Kept by this plugin. The provider has no statement route.',
+      cycleClosed: 'closed',
+      balance: 'Bought left',
     };
 
     const ptBR = {
@@ -115,7 +139,7 @@ window.__ModuleLoader__.load({
       resetsIn: 'reinicia em {value}',
       resetsSoon: 'aguardando o próximo pedido',
       noCap: 'sem teto configurado',
-      provider: 'provedor',
+      provider: 'Provedor',
       estimate: 'estimativa',
       stale: 'provedor (desatualizado)',
       local: 'só local',
@@ -175,6 +199,30 @@ window.__ModuleLoader__.load({
       noteUnpriced: 'Sem preço no perfil: {models}. Os tokens contam, o custo não.',
       noteScanError: 'A varredura dos logs falhou; a quebra por modelo pode estar incompleta.',
       noteScanErrors: '{value} sessões não puderam ser lidas.',
+      notePurchasedFromSummary: 'Crédito comprado pagou parte deste ciclo. O provedor não tem lista de compras, então isto é o gasto, não as recargas.',
+      notePurchasedFromBalance: 'Só o saldo comprado está disponível; o provedor não disse quanto o ciclo usou dele.',
+      purchased: 'Comprados',
+      purchasedHint: 'Crédito comprado sob demanda, fora do bolo do plano.',
+      purchasedTitle: 'Crédito comprado',
+      purchasedLeft: 'restante',
+      purchasedRemaining: 'Saldo',
+      purchasedSpent: 'Usado no ciclo',
+      purchasedNone: 'Sem uso neste ciclo',
+      purchasedShare: '{value} do custo do ciclo',
+      moatSaved: 'economia do membership',
+      moatApplied: 'aplicado',
+      moatEstimate: 'estimativa',
+      moatEstimateHint: 'Estimativa local: as mesmas chamadas nas duas tabelas publicadas.',
+      moatAppliedHint: 'O gasto do plano bate com o preço de membro, então o membership está rendendo.',
+      moatCalls: '{value} chamadas',
+      moatNoCalls: 'nenhum modelo do membership neste ciclo',
+      moatListPrice: 'Sem membership',
+      moatMemberPrice: 'Com membership',
+      moatSubscription: 'Assinatura {value} por mês',
+      cycles: 'Ciclos',
+      cyclesHint: 'Guardado por este plugin. O provedor não tem rota de extrato.',
+      cycleClosed: 'fechado',
+      balance: 'Comprados restantes',
     };
 
     const styles = {
@@ -392,6 +440,8 @@ window.__ModuleLoader__.load({
       { id: 'en', label: 'English' },
     ];
     const LANGUAGE_KEY = 'token-usage:language';
+    /** The provider the panel was last showing; empty means "first account". */
+    const ACCOUNT_KEY = 'token-usage:account';
 
     /** @returns {string|null} */
     function readSavedLanguage() {
@@ -412,21 +462,67 @@ window.__ModuleLoader__.load({
       }
     }
 
+    /** @returns {string|null} */
+    function readSavedAccount() {
+      try {
+        const value = window.localStorage.getItem(ACCOUNT_KEY);
+        return typeof value === 'string' && value.length > 0 ? value : null;
+      } catch {
+        return null;
+      }
+    }
+
+    /** @param {string} id */
+    function saveAccount(id) {
+      try {
+        window.localStorage.setItem(ACCOUNT_KEY, id);
+      } catch {
+        /* a private window can refuse storage; the picker still works this session */
+      }
+    }
+
+    /** The globe the language trigger shows. */
+    function LanguageIcon() {
+      return h(
+        'svg',
+        { width: 14, height: 14, viewBox: '0 0 24 24', fill: 'none', 'aria-hidden': true, style: { display: 'block', opacity: 0.8 } },
+        h('circle', { cx: 12, cy: 12, r: 9, stroke: 'currentColor', strokeWidth: 1.6 }),
+        h('path', {
+          d: 'M3 12h18M12 3c2.4 2.7 2.4 15.3 0 18M12 3c-2.4 2.7-2.4 15.3 0 18',
+          stroke: 'currentColor',
+          strokeWidth: 1.6,
+        }),
+      );
+    }
+
+    /** The server the provider trigger shows. */
+    function ProviderIcon() {
+      return h(
+        'svg',
+        { width: 14, height: 14, viewBox: '0 0 24 24', fill: 'none', 'aria-hidden': true, style: { display: 'block', opacity: 0.8 } },
+        h('rect', { x: 3, y: 4, width: 18, height: 7, rx: 1.6, stroke: 'currentColor', strokeWidth: 1.6 }),
+        h('rect', { x: 3, y: 13, width: 18, height: 7, rx: 1.6, stroke: 'currentColor', strokeWidth: 1.6 }),
+        h('path', { d: 'M7 7.5h.01M7 16.5h.01', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round' }),
+      );
+    }
+
     /**
-     * Language selector.
+     * Generic picker.
      *
      * A plain button that opens a small list, so it needs no stylesheet and no
      * Harness primitive: the panel renders inside the shell with inline styles
      * only. The options are real buttons, so Tab, Enter and Space select one;
      * arrow keys move inside the list and Escape closes it, returning focus to
      * the trigger.
+     *
+     * @param {object} props value, options, onChange, label, icon, optionLabel.
      */
-    function LanguagePicker(props) {
-      const { value, onChange, label } = props;
+    function Picker(props) {
+      const { value, options, onChange, label, icon } = props;
       const [open, setOpen] = React.useState(false);
       const box = React.useRef(null);
       const trigger = React.useRef(null);
-      const active = LANGUAGES.find((language) => language.id === value) ?? LANGUAGES[0];
+      const active = options.find((option) => option.id === value) ?? options[0];
 
       const close = React.useCallback((focusTrigger) => {
         setOpen(false);
@@ -453,26 +549,26 @@ window.__ModuleLoader__.load({
       // option instead of tabbing through the header again.
       React.useEffect(() => {
         if (!open) return;
-        const options = box.current?.querySelectorAll?.('button[role="option"]');
-        if (options === undefined || options.length === 0) return;
-        const picked = [...options].find((option) => option.getAttribute?.('aria-selected') === 'true');
-        (picked ?? options[0])?.focus?.();
+        const found = box.current?.querySelectorAll?.('button[role="option"]');
+        if (found === undefined || found.length === 0) return;
+        const picked = [...found].find((option) => option.getAttribute?.('aria-selected') === 'true');
+        (picked ?? found[0])?.focus?.();
       }, [open]);
 
       const onListKeyDown = (event) => {
-        const options = [...(box.current?.querySelectorAll?.('button[role="option"]') ?? [])];
-        if (options.length === 0) return;
-        const index = options.indexOf(document.activeElement);
+        const found = [...(box.current?.querySelectorAll?.('button[role="option"]') ?? [])];
+        if (found.length === 0) return;
+        const index = found.indexOf(document.activeElement);
         if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
           event.preventDefault();
           const step = event.key === 'ArrowDown' ? 1 : -1;
-          options[(index + step + options.length) % options.length]?.focus?.();
+          found[(index + step + found.length) % found.length]?.focus?.();
         } else if (event.key === 'Home') {
           event.preventDefault();
-          options[0]?.focus?.();
+          found[0]?.focus?.();
         } else if (event.key === 'End') {
           event.preventDefault();
-          options[options.length - 1]?.focus?.();
+          found[found.length - 1]?.focus?.();
         }
       };
 
@@ -491,24 +587,8 @@ window.__ModuleLoader__.load({
             title: label,
             onClick: () => setOpen((current) => !current),
           },
-          h(
-            'svg',
-            {
-              width: 14,
-              height: 14,
-              viewBox: '0 0 24 24',
-              fill: 'none',
-              'aria-hidden': true,
-              style: { display: 'block', opacity: 0.8 },
-            },
-            h('circle', { cx: 12, cy: 12, r: 9, stroke: 'currentColor', strokeWidth: 1.6 }),
-            h('path', {
-              d: 'M3 12h18M12 3c2.4 2.7 2.4 15.3 0 18M12 3c-2.4 2.7-2.4 15.3 0 18',
-              stroke: 'currentColor',
-              strokeWidth: 1.6,
-            }),
-          ),
-          active.label,
+          icon ?? null,
+          active?.label ?? label,
         ),
         open
           ? h(
@@ -524,7 +604,8 @@ window.__ModuleLoader__.load({
                   zIndex: 30,
                   margin: 0,
                   padding: 4,
-                  minWidth: 150,
+                  minWidth: 170,
+                  maxWidth: 'min(320px, 90vw)',
                   display: 'grid',
                   gap: 2,
                   border: '1px solid var(--dsw-alias-border-l2)',
@@ -533,16 +614,18 @@ window.__ModuleLoader__.load({
                   boxShadow: '0 8px 24px rgba(0, 0, 0, 0.16)',
                 },
               },
-              LANGUAGES.map((language) =>
+              options.map((option) =>
                 h(
                   'button',
                   {
-                    key: language.id,
+                    key: option.id,
                     type: 'button',
                     role: 'option',
-                    'aria-selected': language.id === value,
+                    'aria-selected': option.id === value,
                     style: {
-                      display: 'block',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 8,
                       width: '100%',
                       textAlign: 'left',
                       font: 'inherit',
@@ -553,14 +636,17 @@ window.__ModuleLoader__.load({
                       fontSize: 12.5,
                       lineHeight: 1.5,
                       color: 'var(--dsw-alias-label-primary)',
-                      background: language.id === value ? 'var(--dsw-alias-bg-layer-2)' : 'transparent',
+                      background: option.id === value ? 'var(--dsw-alias-bg-layer-2)' : 'transparent',
                     },
                     onClick: () => {
-                      onChange(language.id);
+                      onChange(option.id);
                       close(true);
                     },
                   },
-                  language.label,
+                  option.dot === undefined
+                    ? null
+                    : h('span', { style: { ...styles.dot, flex: 'none', background: option.dot } }),
+                  h('span', { style: { minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } }, option.label),
                 ),
               ),
             )
@@ -602,6 +688,25 @@ window.__ModuleLoader__.load({
       const chooseLanguage = (id) => {
         setLanguage(id);
         saveLanguage(id);
+      };
+
+      // Which account the page is showing. The saved choice only applies while
+      // that account still exists: an adapter removed from the profile must not
+      // leave the panel pointing at nothing.
+      const accounts = Array.isArray(data?.accounts) ? data.accounts : [];
+      const [chosen, setChosen] = React.useState(() => readSavedAccount());
+      const account =
+        accounts.find((item) => item.id === chosen) ??
+        accounts.find((item) => item.id === readSavedAccount()) ??
+        accounts.find((item) => item.hasUsage) ??
+        accounts[0] ??
+        null;
+
+      const chooseAccount = (id) => {
+        setChosen(id);
+        saveAccount(id);
+        // The open day belongs to the account that was on screen.
+        setSelectedDay(null);
       };
 
       const load = React.useCallback(
@@ -655,8 +760,9 @@ window.__ModuleLoader__.load({
         };
       }, [scanning, load]);
 
-      const account = data?.accounts?.[0] ?? null;
-      const status = data?.remote?.status ?? 'error';
+      // The remote status of the account on screen, not the global one: with a
+      // second provider the header must not claim the first one's state.
+      const status = account?.remoteStatus ?? (data === null ? 'error' : 'disabled');
 
       if (data === null) {
         return h(
@@ -749,17 +855,31 @@ window.__ModuleLoader__.load({
           { style: styles.sub },
           account
             ? [
-                account.displayName,
+                // With a provider picker the name is already on the trigger, so
+                // the line carries the facts that the trigger cannot.
                 account.plan ? `${t('plan')} ${account.plan}` : null,
-                data.remote?.status !== 'disabled'
+                status !== 'disabled'
                   ? t('cycle', { start: stamp(account.period?.start), end: stamp(account.period?.end) })
                   : null,
               ]
                 .filter(Boolean)
-                .join(' · ')
+                .join(' · ') || t('subtitle')
             : t('subtitle'),
         ),
       );
+      // One provider means no picker: the header stays exactly as it was.
+      const accountOptions = accounts.map((item) => ({
+        id: item.id,
+        label: item.displayName ?? item.id,
+        dot:
+          item.remoteStatus === 'ok'
+            ? 'var(--dsw-alias-state-success-primary)'
+            : item.remoteStatus === 'stale'
+              ? 'var(--dsw-alias-state-warn-primary)'
+              : item.remoteStatus === 'error'
+                ? 'var(--dsw-alias-state-error-primary)'
+                : 'var(--dsw-alias-state-idle-primary)',
+      }));
       const rightGroup = h(
         'div',
         {
@@ -777,12 +897,28 @@ window.__ModuleLoader__.load({
           statusLabel,
         ),
         h('span', { style: styles.note }, data.remote?.fetchedAt ? t('updated', { value: duration(ago) }) : t('statusDisabled')),
-        h(LanguagePicker, { value: language, onChange: chooseLanguage, label: t('language') }),
+        accounts.length > 1
+          ? h(Picker, {
+              value: account?.id,
+              options: accountOptions,
+              onChange: chooseAccount,
+              label: t('provider'),
+              icon: h(ProviderIcon, null),
+            })
+          : null,
+        h(Picker, {
+          value: language,
+          options: LANGUAGES,
+          onChange: chooseLanguage,
+          label: t('language'),
+          icon: h(LanguageIcon, null),
+        }),
         h(
           'button',
           {
             type: 'button',
             style: styles.button,
+            'data-refresh': true,
             onClick: () => {
               setLoading(true);
               load();
@@ -866,6 +1002,9 @@ window.__ModuleLoader__.load({
                           window.id === 'monthly' && account.credits !== null
                             ? h('span', null, `${t('credits')}: ${money(account.credits.monthlyRemaining)}`)
                             : null,
+                          window.id === 'monthly' && account.credits !== null && account.credits.purchasedRemaining > 0
+                            ? h('span', { title: t('purchasedHint') }, `${t('purchased')}: ${money(account.credits.purchasedRemaining)}`)
+                            : null,
                           h(
                             'span',
                             null,
@@ -900,13 +1039,15 @@ window.__ModuleLoader__.load({
                       ),
                     ),
                   ),
-                  data.reconciliation
+                  h(PurchasedCard, { t, account, money, percent }),
+                  h(MoatCard, { t, account, money, percent, narrow }),
+                  account.reconciliation
                     ? h(
                         'p',
                         { style: styles.note },
                         t('reconciliation', {
-                          provider: money(data.reconciliation.providerUsd),
-                          local: money(data.reconciliation.localUsd),
+                          provider: money(account.reconciliation.providerUsd),
+                          local: money(account.reconciliation.localUsd),
                         }),
                       )
                     : null,
@@ -1022,14 +1163,20 @@ window.__ModuleLoader__.load({
                           narrow,
                         }),
                   ),
+                  h(CyclesSection, { t, account, money, stamp, day, narrow }),
                 ),
             h(
               'div',
               { style: { display: 'grid', gap: 6, marginTop: 4 } },
-              (data.notes ?? []).map((note, index) =>
-                h('p', { key: index, style: styles.note }, typeof note === 'string' ? note : t(note.code, note.params)),
+              (data.notes ?? [])
+                .filter((note) => typeof note === 'string' || note.scope === 'global')
+                .map((note, index) =>
+                  h('p', { key: `g${index}`, style: styles.note }, typeof note === 'string' ? note : t(note.code, note.params)),
+                ),
+              (account?.notes ?? []).map((note, index) =>
+                h('p', { key: `a${index}`, style: styles.note }, typeof note === 'string' ? note : t(note.code, note.params)),
               ),
-              h('p', { style: styles.note }, data.remote?.status === 'ok' || data.remote?.status === 'stale' ? t('footerProvider') : t('footerLocal')),
+              h('p', { style: styles.note }, status === 'ok' || status === 'stale' ? t('footerProvider') : t('footerLocal')),
               h('p', { style: styles.note }, t('footerAlpha')),
               h('p', { style: styles.note }, t('privacy')),
             ),
@@ -1243,6 +1390,157 @@ window.__ModuleLoader__.load({
       return `${Math.round((value ?? 0) * 100)}%`;
     }
 
+
+    /**
+     * Purchased credit: what on-demand left, and how much of the cycle it paid.
+     *
+     * The provider has no purchase list, so this card never claims one. It shows
+     * the balance the account endpoint reports and the part of the cycle spend
+     * the summary attributes to that bucket.
+     */
+    function PurchasedCard(props) {
+      const { t, account, money, percent } = props;
+      const purchased = account?.purchased;
+      if (purchased === null || purchased === undefined) return null;
+      const cycle = account.cycleTotals;
+      const share = cycle !== null && cycle !== undefined && cycle.cost > 0 ? cycle.purchased / cycle.cost : null;
+      const rows = [
+        h('span', null, `${t('purchasedRemaining')}: ${money(purchased.remaining)}`),
+        cycle !== null && cycle !== undefined && cycle.purchased > 0
+          ? h('span', null, `${t('purchasedSpent')}: ${money(cycle.purchased)}`)
+          : h('span', null, t('purchasedNone')),
+      ];
+      if (share !== null && share > 0) rows.push(h('span', null, t('purchasedShare', { value: percent(share) })));
+      return h(
+        'div',
+        { style: styles.card, 'data-purchased': true },
+        h('div', { style: styles.cardLabel }, t('purchasedTitle')),
+        h(
+          'div',
+          { style: styles.money },
+          money(purchased.remaining),
+          h('span', { style: styles.moneySmall }, ` ${t('purchasedLeft')}`),
+        ),
+        h('div', { style: styles.meta }, rows),
+        purchased.spentToday !== null && purchased.spentToday !== undefined
+          ? h('div', { style: styles.meta }, h('span', null, `${t('today')}: ${money(purchased.spentToday)}`))
+          : null,
+      );
+    }
+
+    /**
+     * The membership card: the estimate, the verdict and the models involved.
+     *
+     * The estimate is local arithmetic over the published member rates. The
+     * verdict only says "applied" when the provider's own plan spend matches
+     * that arithmetic; anything else is reported as an estimate, because a
+     * saving that cannot be confirmed is worse than an honest "cannot tell".
+     */
+    function MoatCard(props) {
+      const { t, account, money, percent } = props;
+      const moat = account?.moat;
+      if (moat === null || moat === undefined || moat.membership === null) return null;
+      const estimate = moat.estimate ?? {};
+      const applied = moat.applied === 'provider';
+      return h(
+        'div',
+        { style: styles.card, 'data-moat': true },
+        h(
+          'div',
+          { style: { display: 'flex', justifyContent: 'space-between', gap: 10, alignItems: 'baseline' } },
+          h('span', { style: styles.cardLabel }, `${moat.membership.label} · ${t('moatSaved')}`),
+          h(
+            'span',
+            {
+              style: { ...styles.pill, fontSize: 10.5 },
+              title: applied ? t('moatAppliedHint') : t('moatEstimateHint'),
+            },
+            applied ? t('moatApplied') : t('moatEstimate'),
+          ),
+        ),
+        h(
+          'div',
+          { style: styles.money },
+          money(estimate.savedUsd ?? 0),
+          h('span', { style: styles.moneySmall }, estimate.calls > 0 ? ` · ${t('moatCalls', { value: estimate.calls })}` : ` · ${t('moatNoCalls')}`),
+        ),
+        h(
+          'div',
+          { style: styles.meta },
+          h('span', null, `${t('moatListPrice')}: ${money(estimate.listUsd ?? 0)}`),
+          h('span', null, `${t('moatMemberPrice')}: ${money(estimate.memberUsd ?? 0)}`),
+          estimate.savedShare > 0 ? h('span', null, percent(estimate.savedShare)) : null,
+        ),
+        Array.isArray(estimate.models) && estimate.models.length > 0
+          ? h(
+              'div',
+              { style: { ...styles.meta, flexWrap: 'wrap' } },
+              estimate.models.slice(0, 4).map((model) => h('span', { key: model, style: styles.mono }, model)),
+            )
+          : null,
+        moat.membership.perMonthUsd > 0
+          ? h('div', { style: styles.meta }, h('span', null, t('moatSubscription', { value: money(moat.membership.perMonthUsd) })))
+          : null,
+      );
+    }
+
+    /**
+     * The cycle history the Host keeps, because the provider has no statement.
+     *
+     * The newest cycle is the one on screen, so the table answers "where did the
+     * last months go" without a second view.
+     */
+    function CyclesSection(props) {
+      const { t, account, money, stamp, narrow } = props;
+      const cycles = Array.isArray(account?.cycles) ? account.cycles : [];
+      if (cycles.length === 0) return null;
+      const rows = cycles.slice(0, 12);
+      const cell = (content, key) => h('td', { key, style: styles.td }, content);
+      return h(
+        'div',
+        { style: styles.section, 'data-cycles': true },
+        h(
+          'div',
+          { style: { ...styles.sectionHead, flexDirection: narrow ? 'column' : 'row', alignItems: narrow ? 'flex-start' : 'baseline', gap: narrow ? 2 : 10 } },
+          h('h2', { style: styles.sectionTitle }, t('cycles')),
+          h('span', { style: styles.sectionHint }, t('cyclesHint')),
+        ),
+        h(
+          'div',
+          { style: styles.tableWrap },
+          h(
+            'table',
+            { style: styles.table },
+            h(
+              'thead',
+              null,
+              h(
+                'tr',
+                null,
+                h('th', { style: { ...styles.th, ...styles.thLeft } }, t('cycle')),
+                h('th', { style: styles.th }, t('plan')),
+                h('th', { style: styles.th }, t('purchased')),
+                h('th', { style: styles.th }, t('balance')),
+              ),
+            ),
+            h(
+              'tbody',
+              null,
+              rows.map((entry, index) =>
+                h(
+                  'tr',
+                  { key: `${entry.accountId}:${entry.start}` },
+                  h('td', { style: { ...styles.td, ...styles.tdLeft } }, `${stamp(entry.start)} – ${stamp(entry.end)}`),
+                  cell(money(entry.spend?.monthly ?? 0)),
+                  cell(money(entry.spend?.purchased ?? 0)),
+                  cell(index === 0 ? money(entry.balances?.purchasedRemaining ?? 0) : t('cycleClosed')),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
 
     function ModelTable(props) {
       const { models, total, t, money, tokens, exactTokens, narrow } = props;

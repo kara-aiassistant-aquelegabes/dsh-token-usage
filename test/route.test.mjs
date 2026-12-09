@@ -112,3 +112,31 @@ test('an internal failure is a 503 without a stack', async () => {
   assert.equal(res.statusCode, 503);
   assert.equal(res.body.includes('boom'), false);
 });
+
+test('health reports the credit history without leaking a balance', async () => {
+  const ledger = { all: () => [{ accountId: 'cc', start: '2026-11-17T19:19:16.000Z' }] };
+  const res = response();
+  await createRouteHandler(deps({ ledger }))(request({ url: '/token-usage/health' }), res);
+  const payload = JSON.parse(res.body);
+  assert.deepEqual(payload.creditsHistory, { enabled: true, cycles: 1 });
+  assert.equal(res.body.includes('monthlyCredits'), false);
+});
+
+test('health says the history is off when there is no ledger', async () => {
+  const res = response();
+  await createRouteHandler(deps({ ledger: null }))(request({ url: '/token-usage/health' }), res);
+  assert.deepEqual(JSON.parse(res.body).creditsHistory, { enabled: false, cycles: 0 });
+});
+
+test('the summary carries the account metadata the provider picker needs', async () => {
+  const res = response();
+  await createRouteHandler(deps())(request(), res);
+  const payload = JSON.parse(res.body);
+  const account = payload.accounts[0];
+  assert.equal(account.id, 'cc');
+  assert.equal(account.adapter, 'command-code');
+  assert.equal(account.credentialConfigured, true);
+  assert.equal(account.remoteStatus, 'disabled');
+  assert.equal(account.hasUsage, false);
+  assert.deepEqual(account.cycles, []);
+});
