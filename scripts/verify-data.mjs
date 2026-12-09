@@ -96,33 +96,33 @@ for (const row of withCost) {
 const today = withCost.filter((row) => row.at >= todayStart);
 const sum = (list, key) => list.reduce((total, row) => total + (row[key] ?? 0), 0);
 
-console.log(`sessões lidas: ${files}, mensagens com uso: ${rows.length}`);
-console.log('meses (estimativa local):');
+console.log(`sessions read: ${files}, messages with usage: ${rows.length}`);
+console.log('months (local estimate):');
 for (const [month, usd] of [...months].sort()) console.log(`  ${month}  US$ ${usd.toFixed(2)}`);
-console.log('modelos:');
+console.log('models:');
 for (const [model, entry] of [...models].sort((a, b) => b[1].usd - a[1].usd).slice(0, 8)) {
-  console.log(`  ${model}  ${entry.requests} chamadas  ${(entry.tokens / 1e6).toFixed(1)}M tokens  US$ ${entry.usd.toFixed(2)}`);
+  console.log(`  ${model}  ${entry.requests} calls  ${(entry.tokens / 1e6).toFixed(1)}M tokens  US$ ${entry.usd.toFixed(2)}`);
 }
 console.log(
-  `hoje local: ${today.length} chamadas, ${((sum(today, 'input') + sum(today, 'cacheRead') + sum(today, 'cacheWrite')) / 1e6).toFixed(1)}M entrada, ${(sum(today, 'output') / 1e6).toFixed(2)}M saída, estimativa US$ ${sum(today, 'usd').toFixed(2)}`,
+  `local today: ${today.length} calls, ${((sum(today, 'input') + sum(today, 'cacheRead') + sum(today, 'cacheWrite')) / 1e6).toFixed(1)}M input, ${(sum(today, 'output') / 1e6).toFixed(2)}M output, estimate US$ ${sum(today, 'usd').toFixed(2)}`,
 );
 
 const key = credential();
 if (key === undefined) {
-  console.log('sem credencial: comparação com o provedor ignorada');
+  console.log('no credential: the comparison with the provider is skipped');
   process.exit(0);
 }
 
 try {
   const view = await read({ apiKey: key, sinceToday: new Date(todayStart).toISOString() });
   console.log(
-    `provedor hoje: ${view.today?.requests} requisições, ${(view.today?.tokensIn / 1e6).toFixed(1)}M entrada, ${(view.today?.tokensOut / 1e6).toFixed(2)}M saída, US$ ${view.today?.usd?.toFixed(2)}`,
+    `provider today: ${view.today?.requests} requests, ${(view.today?.tokensIn / 1e6).toFixed(1)}M input, ${(view.today?.tokensOut / 1e6).toFixed(2)}M output, US$ ${view.today?.usd?.toFixed(2)}`,
   );
   console.log(
-    `diferença de dinheiro hoje: US$ ${((view.today?.usd ?? 0) - sum(today, 'usd')).toFixed(2)} (${(((view.today?.usd ?? 0) / Math.max(sum(today, 'usd'), 0.01) - 1) * 100).toFixed(1)}%)`,
+    `money difference today: US$ ${((view.today?.usd ?? 0) - sum(today, 'usd')).toFixed(2)} (${(((view.today?.usd ?? 0) / Math.max(sum(today, 'usd'), 0.01) - 1) * 100).toFixed(1)}%)`,
   );
 } catch (error) {
-  console.log(`provedor indisponível: ${error?.message ?? error}`);
+  console.log(`provider unavailable: ${error?.message ?? error}`);
 }
 
 function credential() {
