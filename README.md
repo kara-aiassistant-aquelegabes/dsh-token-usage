@@ -203,11 +203,26 @@ The provider has no purchase list. `GET /alpha/billing/invoices`, `/purchases`,
 top-ups: it shows the spend, which is a provider number, and the balance, which is
 another provider number.
 
-The MOAT card prices the cycle's member-model calls at both published rates and
-reports the difference as `savedUsd`. The verdict next to it is `applied` only
-when the provider's own plan spend matches the member price within 15%. Anything
-else is reported as an estimate, including the case where the provider never
-answered.
+The MOAT card prices the cycle's member-model calls twice: once at the registry
+list rate and once at the rate the MOAT page publishes. The difference is
+reported as `savedUsd`, and it is an **estimate against the published list
+price**. It is not what the provider says it saved you.
+
+What the panel cannot know, and does not claim:
+
+- how the provider actually bills a plan call. The account API exposes balances
+  and a cycle total, never a before and after. `/alpha/moat/summary`,
+  `/alpha/billing/moat` and `/alpha/usage/moat` are 404, so the number the
+  membership page shows in the browser has no route behind it;
+- whether the rate on the membership page applies to plan credit or to bought
+  credit, or whether the struck-out price is a list price or a peak one. The page
+  describes the offer as wholesale pricing, and for DeepSeek V4.1 Flash its
+  struck-out cache rate is exactly the registry list rate, which points at a
+  comparison rather than a discount on the plan.
+
+The `applied` verdict is only given when the provider's plan spend matches the
+member price within 15%. Every other case, including when the provider never
+answered, is reported as an estimate.
 
 The provider also has no cycle history. `GET /alpha/usage/summary` returns the
 cycle that starts at the subscription period and ignores a custom `since` inside
