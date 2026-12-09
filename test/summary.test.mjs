@@ -120,7 +120,7 @@ test('each day carries its own model breakdown', () => {
   const flash = today.models.find((model) => model.model === 'deepseek/deepseek-v4.1-flash');
   assert.equal(flash.requests, 2);
   assert.ok(flash.usd > 0);
-  // O dia e o periodo que o contem precisam concordar sobre o mesmo modelo.
+  // The day and the period that contains it must agree about the same model.
   const cycle = summary.accounts[0].modelsByPeriod.cycle.find((model) => model.model === 'deepseek/deepseek-v4.1-flash');
   assert.equal(cycle.requests, flash.requests);
   assert.equal(cycle.tokens.total, flash.tokens.total);
@@ -146,7 +146,7 @@ test('models are grouped, sorted by cost, and unpriced models are flagged', () =
   assert.equal(unknown.usd, null);
   assert.deepEqual(summary.unpricedModels, ['unknown/model']);
   const unpricedNote = summary.notes.find((note) => note.code === 'noteUnpriced');
-  assert.ok(unpricedNote, 'a nota de modelo sem preco e emitida');
+  assert.ok(unpricedNote, 'the unpriced-model note is emitted');
   assert.equal(unpricedNote.params.models, 'unknown/model');
   assert.ok(summary.notes.some((note) => note.code === 'noteRemoteDisabled'));
 });

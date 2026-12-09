@@ -417,21 +417,29 @@ window.__ModuleLoader__.load({
      *
      * A plain button that opens a small list, so it needs no stylesheet and no
      * Harness primitive: the panel renders inside the shell with inline styles
-     * only. The menu closes on pick, on a click outside and on Escape.
+     * only. The options are real buttons, so Tab, Enter and Space select one;
+     * arrow keys move inside the list and Escape closes it, returning focus to
+     * the trigger.
      */
     function LanguagePicker(props) {
       const { value, onChange, label } = props;
       const [open, setOpen] = React.useState(false);
       const box = React.useRef(null);
+      const trigger = React.useRef(null);
       const active = LANGUAGES.find((language) => language.id === value) ?? LANGUAGES[0];
+
+      const close = React.useCallback((focusTrigger) => {
+        setOpen(false);
+        if (focusTrigger) trigger.current?.focus?.();
+      }, []);
 
       React.useEffect(() => {
         if (!open) return undefined;
         const onPointer = (event) => {
-          if (box.current !== null && !box.current.contains(event.target)) setOpen(false);
+          if (box.current !== null && !box.current.contains(event.target)) close(false);
         };
         const onKey = (event) => {
-          if (event.key === 'Escape') setOpen(false);
+          if (event.key === 'Escape') close(true);
         };
         document.addEventListener('mousedown', onPointer);
         document.addEventListener('keydown', onKey);
@@ -439,7 +447,34 @@ window.__ModuleLoader__.load({
           document.removeEventListener('mousedown', onPointer);
           document.removeEventListener('keydown', onKey);
         };
+      }, [open, close]);
+
+      // Move focus into the list when it opens, so a keyboard user lands on an
+      // option instead of tabbing through the header again.
+      React.useEffect(() => {
+        if (!open) return;
+        const options = box.current?.querySelectorAll?.('button[role="option"]');
+        if (options === undefined || options.length === 0) return;
+        const picked = [...options].find((option) => option.getAttribute?.('aria-selected') === 'true');
+        (picked ?? options[0])?.focus?.();
       }, [open]);
+
+      const onListKeyDown = (event) => {
+        const options = [...(box.current?.querySelectorAll?.('button[role="option"]') ?? [])];
+        if (options.length === 0) return;
+        const index = options.indexOf(document.activeElement);
+        if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+          event.preventDefault();
+          const step = event.key === 'ArrowDown' ? 1 : -1;
+          options[(index + step + options.length) % options.length]?.focus?.();
+        } else if (event.key === 'Home') {
+          event.preventDefault();
+          options[0]?.focus?.();
+        } else if (event.key === 'End') {
+          event.preventDefault();
+          options[options.length - 1]?.focus?.();
+        }
+      };
 
       return h(
         'div',
@@ -447,6 +482,7 @@ window.__ModuleLoader__.load({
         h(
           'button',
           {
+            ref: trigger,
             type: 'button',
             style: { ...styles.button, display: 'inline-flex', alignItems: 'center', gap: 6 },
             'aria-label': label,
@@ -455,15 +491,32 @@ window.__ModuleLoader__.load({
             title: label,
             onClick: () => setOpen((current) => !current),
           },
-          h('span', { 'aria-hidden': true, style: { fontSize: 13, lineHeight: 1 } }, '🌐'),
+          h(
+            'svg',
+            {
+              width: 14,
+              height: 14,
+              viewBox: '0 0 24 24',
+              fill: 'none',
+              'aria-hidden': true,
+              style: { display: 'block', opacity: 0.8 },
+            },
+            h('circle', { cx: 12, cy: 12, r: 9, stroke: 'currentColor', strokeWidth: 1.6 }),
+            h('path', {
+              d: 'M3 12h18M12 3c2.4 2.7 2.4 15.3 0 18M12 3c-2.4 2.7-2.4 15.3 0 18',
+              stroke: 'currentColor',
+              strokeWidth: 1.6,
+            }),
+          ),
           active.label,
         ),
         open
           ? h(
-              'ul',
+              'div',
               {
                 role: 'listbox',
                 'aria-label': label,
+                onKeyDown: onListKeyDown,
                 style: {
                   position: 'absolute',
                   top: 'calc(100% + 6px)',
@@ -472,7 +525,8 @@ window.__ModuleLoader__.load({
                   margin: 0,
                   padding: 4,
                   minWidth: 150,
-                  listStyle: 'none',
+                  display: 'grid',
+                  gap: 2,
                   border: '1px solid var(--dsw-alias-border-l2)',
                   borderRadius: 8,
                   background: 'var(--dsw-alias-bg-layer-1)',
@@ -481,13 +535,19 @@ window.__ModuleLoader__.load({
               },
               LANGUAGES.map((language) =>
                 h(
-                  'li',
+                  'button',
                   {
                     key: language.id,
+                    type: 'button',
                     role: 'option',
                     'aria-selected': language.id === value,
                     style: {
+                      display: 'block',
+                      width: '100%',
+                      textAlign: 'left',
+                      font: 'inherit',
                       padding: '6px 10px',
+                      border: 'none',
                       borderRadius: 6,
                       cursor: 'pointer',
                       fontSize: 12.5,
@@ -497,7 +557,7 @@ window.__ModuleLoader__.load({
                     },
                     onClick: () => {
                       onChange(language.id);
-                      setOpen(false);
+                      close(true);
                     },
                   },
                   language.label,
@@ -510,7 +570,14 @@ window.__ModuleLoader__.load({
 
     function Panel(props) {
       const hostT = props.t;
-      const [language, setLanguage] = React.useState(() => readSavedLanguage() ?? props.locale ?? 'pt-BR');
+      // The Harness locale decides the first render. A locale such as "en-US"
+      // still means English; anything that is not English falls back to
+      // Portuguese, which is the language this panel shipped in.
+      const [language, setLanguage] = React.useState(() => {
+        const saved = readSavedLanguage();
+        if (saved !== null) return saved;
+        return String(props.locale ?? '').toLowerCase().startsWith('en') ? 'en' : 'pt-BR';
+      });
       // The dictionary of the chosen language, with the module dictionary as
       // the fallback for any key not yet translated.
       const dictionary = language === 'en' ? en : ptBR;
@@ -522,7 +589,7 @@ window.__ModuleLoader__.load({
         },
         [dictionary, hostT],
       );
-      const locale = language === 'en' ? 'en' : language;
+      const locale = language;
       const refreshSeconds = Number(props.refreshSeconds) > 0 ? Number(props.refreshSeconds) : 60;
       const [data, setData] = React.useState(null);
       const [error, setError] = React.useState(null);
@@ -653,7 +720,8 @@ window.__ModuleLoader__.load({
       // The day picked in the chart wins over the period tabs; picking one again
       // clears it, and so does the "show period" button.
       const dayEntry = selectedDay === null ? null : days.find((item) => item.date === selectedDay) ?? null;
-      const models = dayEntry !== null ? dayEntry.models : account?.modelsByPeriod?.[period] ?? [];
+      const models =
+        dayEntry !== null ? (Array.isArray(dayEntry.models) ? dayEntry.models : []) : account?.modelsByPeriod?.[period] ?? [];
       const tableLabel = dayEntry !== null ? fullDay(dayEntry.date) : t('period');
       const seriesTotal = days.reduce((sum, item) => sum + (item.usd ?? 0), 0);
       const maxBar = Math.max(0, ...days.map((item) => item.usd ?? 0));
@@ -921,7 +989,6 @@ window.__ModuleLoader__.load({
                             opacity: dayEntry !== null ? 0.5 : 1,
                           },
                           role: 'tablist',
-                          'aria-disabled': dayEntry !== null,
                         },
                         periodTabs.map((id) =>
                           h(
