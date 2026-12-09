@@ -73,7 +73,10 @@ test('the provider wins for money while tokens come from local rows', () => {
   assert.equal(account.periods.today.tokens.input, 2_000_000);
   assert.equal(account.periods.today.tokens.output, 200_000);
   assert.ok(account.periods.today.localUsd > 0);
-  assert.equal(summary.reconciliation.providerUsd, 4.3216);
+  // The reconciliation moved onto the account, because a second account would
+  // otherwise inherit the first one's numbers.
+  assert.equal(account.reconciliation.providerUsd, 4.3216);
+  assert.equal(summary.reconciliation, undefined, 'no top-level reconciliation to misattribute');
 });
 
 test('official windows replace the rebuilt ones', () => {
@@ -145,7 +148,8 @@ test('models are grouped, sorted by cost, and unpriced models are flagged', () =
   const unknown = models.find((model) => model.model === 'unknown/model');
   assert.equal(unknown.usd, null);
   assert.deepEqual(summary.unpricedModels, ['unknown/model']);
-  const unpricedNote = summary.notes.find((note) => note.code === 'noteUnpriced');
+  // The note follows the account, because the price profile is per account.
+  const unpricedNote = summary.accounts[0].notes.find((note) => note.code === 'noteUnpriced');
   assert.ok(unpricedNote, 'the unpriced-model note is emitted');
   assert.equal(unpricedNote.params.models, 'unknown/model');
   assert.ok(summary.notes.some((note) => note.code === 'noteRemoteDisabled'));
@@ -156,4 +160,121 @@ test('an unmapped provider is grouped into the first account', () => {
   const summary = buildSummary({ rows, config, pricer, remote: { status: 'disabled', accounts: {}, errors: {} }, scan, now: NOW });
   assert.equal(summary.accounts[0].requests, 1);
   assert.deepEqual(summary.accounts[0].providers, ['some-other-route']);
+});
+
+const twoAccounts = {
+  timeZone: 'America/Sao_Paulo',
+  accounts: [
+    { ...config.accounts[0], adapter: 'command-code' },
+    {
+      id: 'other',
+      displayName: 'Other provider',
+      adapter: 'command-code',
+      pricing: 'command-code',
+      providers: ['other-route'],
+      fallbackCaps: { fiveHourUsd: 0, weeklyUsd: 0, cycleUsd: 0, cycleDay: 1 },
+    },
+  ],
+};
+
+test('each account carries its own view, notes and reconciliation', () => {
+  const rows = [
+    row('m1', NOW - 3_600_000),
+    { ...row('m2', NOW - 2_000_000, 'unknown/model', { provider: 'other-route' }) },
+  ];
+  const summary = buildSummary({ rows, config: twoAccounts, pricer, remote, scan, now: NOW, credentials: [{ id: 'command-code', configured: true }, { id: 'other', configured: false }] });
+  assert.equal(summary.accounts.length, 2);
+  const [first, second] = summary.accounts;
+  assert.equal(first.id, 'command-code');
+  assert.equal(first.requests, 1);
+  assert.equal(second.id, 'other');
+  assert.equal(second.requests, 1);
+  // A note about one account must not follow the other into the picker.
+  assert.equal(first.notes.some((note) => note.code === 'noteUnpriced'), false);
+  assert.equal(second.notes.some((note) => note.code === 'noteUnpriced'), true);
+  assert.deepEqual(second.unpricedModels, ['unknown/model']);
+  // Only the account with a provider reading has a reconciliation.
+  assert.ok(first.reconciliation);
+  assert.equal(second.reconciliation, null);
+  assert.equal(first.credentialConfigured, true);
+  assert.equal(second.credentialConfigured, false);
+  assert.equal(first.adapter, 'command-code');
+  assert.equal(first.remoteStatus, 'ok');
+  assert.equal(second.remoteStatus, 'empty');
+});
+
+test('the membership estimate names the models and the saving of the cycle', () => {
+  const rows = [row('m1', NOW - 3_600_000), row('m2', NOW - 3_400_000, 'gpt-5.6-luna')];
+  const summary = buildSummary({ rows, config, pricer, remote: { status: 'disabled', accounts: {}, errors: {} }, scan, now: NOW });
+  const moat = summary.accounts[0].moat;
+  assert.equal(moat.membership.label, 'MOAT');
+  assert.equal(moat.estimate.calls, 1, 'only the member model counts');
+  assert.deepEqual(moat.estimate.models, ['deepseek/deepseek-v4.1-flash']);
+  assert.ok(moat.estimate.memberUsd < moat.estimate.listUsd);
+  assert.ok(moat.estimate.savedUsd > 0);
+  assert.ok(moat.estimate.savedShare > 0 && moat.estimate.savedShare < 1);
+  assert.ok(moat.memberModels.includes('deepseek/deepseek-v4.1-flash'));
+  assert.equal(moat.applied, 'unavailable', 'no provider reading means no verdict');
+});
+
+test('the verdict says provider only when the billed plan spend matches the member price', () => {
+  const rows = [row('m1', NOW - 3_600_000)];
+  const estimate = buildSummary({ rows, config, pricer, remote: { status: 'disabled', accounts: {}, errors: {} }, scan, now: NOW }).accounts[0].moat;
+  const matching = {
+    status: 'ok',
+    fetchedAt: NOW,
+    errors: {},
+    accounts: { 'command-code': { ...remote.accounts['command-code'], cycleTotals: { cost: estimate.estimate.memberUsd, monthly: estimate.estimate.memberUsd, purchased: 0, free: 0 } } },
+  };
+  const agree = buildSummary({ rows, config, pricer, remote: matching, scan, now: NOW }).accounts[0].moat;
+  assert.equal(agree.applied, 'provider');
+  const far = {
+    status: 'ok',
+    fetchedAt: NOW,
+    errors: {},
+    accounts: { 'command-code': { ...remote.accounts['command-code'], cycleTotals: { cost: 50, monthly: 50, purchased: 0, free: 0 } } },
+  };
+  const disagree = buildSummary({ rows, config, pricer, remote: far, scan, now: NOW }).accounts[0].moat;
+  assert.equal(disagree.applied, 'unavailable');
+});
+
+test('an account with no member model says so instead of reporting a zero saving', () => {
+  const rows = [row('m1', NOW - 3_600_000, 'gpt-5.6-luna')];
+  const moat = buildSummary({ rows, config, pricer, remote: { status: 'disabled', accounts: {}, errors: {} }, scan, now: NOW }).accounts[0].moat;
+  assert.equal(moat.estimate.calls, 0);
+  assert.equal(moat.estimate.savedUsd, 0);
+  assert.equal(moat.estimate.savedShare, 0);
+  assert.deepEqual(moat.estimate.models, []);
+});
+
+test('the purchased split reaches the account view', () => {
+  const remoteWithPurchase = {
+    status: 'ok',
+    fetchedAt: NOW,
+    errors: {},
+    accounts: {
+      'command-code': {
+        ...remote.accounts['command-code'],
+        purchased: { remaining: 8.39, freeRemaining: 0, spentCycle: 1.61, spentToday: null, source: 'summary' },
+        cycleTotals: { cost: 52.9, monthly: 51.3, purchased: 1.6, free: 0 },
+      },
+    },
+  };
+  const view = buildSummary({ rows: [row('m1', NOW - 1_000)], config, pricer, remote: remoteWithPurchase, scan, now: NOW }).accounts[0];
+  assert.equal(view.purchased.spentCycle, 1.61);
+  assert.equal(view.cycleTotals.purchased, 1.6);
+});
+
+test('the cycle history of the account comes from the ledger', () => {
+  const ledger = {
+    cyclesOf: (id) => (id === 'command-code' ? [{ accountId: id, start: '2026-11-17T19:19:16.000Z' }] : []),
+  };
+  const view = buildSummary({ rows: [], config, pricer, remote: { status: 'disabled', accounts: {}, errors: {} }, scan, now: NOW, ledger }).accounts[0];
+  assert.equal(view.cycles.length, 1);
+  assert.equal(view.cycles[0].start, '2026-11-17T19:19:16.000Z');
+});
+
+test('without a ledger the cycle list is empty, not broken', () => {
+  const view = buildSummary({ rows: [], config, pricer, remote: { status: 'disabled', accounts: {}, errors: {} }, scan, now: NOW }).accounts[0];
+  assert.deepEqual(view.cycles, []);
 });

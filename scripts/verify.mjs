@@ -119,11 +119,26 @@ check('client does not import Harness packages', !/require\(['"]@deepseek-ai\//.
 check('client has clickable day bars', client.includes("'data-day': item.date"));
 check('client marks the picked bar', client.includes("'aria-pressed': isSelected"));
 check('client renders the day card', client.includes('function DayDetail'));
-check('client has a language selector', client.includes('function LanguagePicker'));
+check('client has a language selector', client.includes('function Picker'));
 check('client offers both languages', client.includes("label: 'Português (BR)'") && client.includes("label: 'English'"));
 check('client remembers the language', client.includes('token-usage:language'));
 const summarySource = fs.readFileSync(path.join(ROOT, 'lib/summary.js'), 'utf8');
 check('summary notes are codes, not sentences', !summarySource.includes('Leitura oficial indispon'));
+
+// 1.2: on-demand credit, the membership price list and the provider picker.
+check('profile declares the membership list', profile?.membership?.label === 'MOAT');
+check('profile carries member rates', Object.values(profile?.models ?? {}).some((model) => model.memberRates !== undefined));
+check('profile maps every MOAT slug to a model', Object.values(profile?.priceKeys ?? {}).every((id) => profile.models[id] !== undefined));
+check('client has a provider picker', client.includes('accounts.length > 1') && client.includes('chooseAccount'));
+check('client remembers the provider', client.includes('token-usage:account'));
+check('client renders the purchased card', client.includes('function PurchasedCard'));
+check('client renders the membership card', client.includes('function MoatCard'));
+check('client renders the cycle history', client.includes('function CyclesSection'));
+check('the credit history module ships', fs.existsSync(path.join(ROOT, 'lib/credits-ledger.js')));
+const ledgerSource = fs.readFileSync(path.join(ROOT, 'lib/credits-ledger.js'), 'utf8');
+check('the credit history never stores a credential', !/api[_-]?key|bearer/i.test(ledgerSource));
+const patchSource = fs.readFileSync(path.join(ROOT, 'cordis.patch.yml'), 'utf8');
+check('the patch still names no credential or provider host', !/COMMAND_CODE|api\.commandcode|sk-/.test(patchSource));
 
 console.log(`${checks.length} checagens, ${failures.length} falha(s), ${warnings.length} aviso(s)`);
 for (const warning of warnings) console.log(`aviso: ${warning}`);

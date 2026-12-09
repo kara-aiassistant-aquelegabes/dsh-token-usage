@@ -93,3 +93,46 @@ test('the shipped profile covers every model seen in the logs', () => {
   const known = pricer.knownModels('cc');
   for (const model of models) assert.ok(known.has(model), `${model} missing from the profile`);
 });
+
+test('the membership list reaches the pricer for the models that publish it', () => {
+  const members = pricer.memberModels('cc');
+  assert.ok(members.has('deepseek/deepseek-v4.1-flash'));
+  assert.ok(!members.has('gpt-5.6-luna'), 'a model outside the list is not a member');
+  assert.equal(pricer.membershipOf('cc').label, 'MOAT');
+});
+
+test('a membership price is the published rate, not a discount on the list', () => {
+  const pair = pricer.costPair('cc', row());
+  assert.equal(pair.member, true);
+  // DeepSeek V4.1 Flash off-peak: list 0.15 / 0.6 / 0.003, member 0.06 / 0.24 / 0.0012.
+  assert.ok(Math.abs(pair.listUsd - (0.15 + 0.6 + 0.003)) < 1e-9);
+  assert.ok(Math.abs(pair.memberUsd - (0.06 + 0.24 + 0.0012)) < 1e-9);
+  assert.ok(pair.memberUsd < pair.listUsd);
+});
+
+test('a member price does not take the peak override on top', () => {
+  const pair = pricer.costPair('cc', row({ at: PEAK }));
+  assert.ok(Math.abs(pair.memberUsd - (0.06 + 0.24 + 0.0012)) < 1e-9, 'the member rate is used as published');
+  assert.ok(pair.listUsd > pair.memberUsd * 3, 'the list price still pays for the peak window');
+});
+
+test('a model outside the list costs the same in both columns', () => {
+  const pair = pricer.costPair('cc', row({ model: 'gpt-5.6-luna' }));
+  assert.equal(pair.member, false);
+  assert.equal(pair.memberUsd, pair.listUsd);
+});
+
+test('an unknown model has no pair and no member flag', () => {
+  const pair = pricer.costPair('cc', row({ model: 'unknown/model' }));
+  assert.equal(pair.priced, false);
+  assert.equal(pair.listUsd, null);
+  assert.equal(pair.memberUsd, null);
+  assert.equal(pair.member, false);
+});
+
+test('cost still reports the list price, so existing callers do not move', () => {
+  const estimate = pricer.cost('cc', row());
+  const pair = pricer.costPair('cc', row());
+  assert.equal(estimate.usd, pair.listUsd);
+  assert.deepEqual(Object.keys(estimate).sort(), ['model', 'priced', 'usd']);
+});

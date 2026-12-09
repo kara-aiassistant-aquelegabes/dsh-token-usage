@@ -106,3 +106,64 @@ test('a timeout becomes an explicit timeout error', async () => {
     (error) => error instanceof RemoteError && error.code === 'timeout',
   );
 });
+
+const purchasedCredits = {
+  credits: { monthlyCredits: 18.7015620923, purchasedCredits: 8.3902802348, freeCredits: 0 },
+  windowLimits: {
+    limited: true,
+    exceeded: 'weekly',
+    fiveHour: { used: 0, cap: 14, exceeded: false, resetAt: 0 },
+    weekly: { used: 35.0024920409, cap: 35, exceeded: true, resetAt: 1796993175023 },
+  },
+};
+
+/** The live cycle summary: cost splits into monthly and purchased. */
+const cycleSummary = {
+  totalCount: 14104,
+  totalCost: 52.937,
+  totalTokensIn: 2_823_682_086,
+  totalTokensOut: 5_396_146,
+  totalTokens: 2_829_078_232,
+  totalMonthlyCredits: 51.319,
+  totalPurchasedCredits: 1.617,
+  totalFreeCredits: 0,
+};
+
+/** The same endpoint read with a custom `since`: the provider ignored it. */
+const ignoredSinceSummary = { ...cycleSummary };
+
+test('the cycle totals expose the monthly, purchased and free split', () => {
+  const view = normalize({ whoami, credits: purchasedCredits, subscription, summary: cycleSummary, today: null }, {
+    periodStart: '2026-11-17T19:19:16.000Z',
+    sinceToday: '2026-12-09T03:00:00.000Z',
+  });
+  assert.deepEqual(view.cycleTotals, { cost: 52.937, monthly: 51.319, purchased: 1.617, free: 0 });
+  assert.equal(view.purchased.remaining, 8.3902802348);
+  assert.equal(view.purchased.spentCycle, 1.617);
+  assert.equal(view.purchased.source, 'summary');
+});
+
+test('a today window the provider ignored is not reported as a daily figure', () => {
+  const view = normalize(
+    { whoami, credits: purchasedCredits, subscription, summary: cycleSummary, today: ignoredSinceSummary },
+    { periodStart: '2026-11-17T19:19:16.000Z', sinceToday: '2026-12-09T03:00:00.000Z' },
+  );
+  assert.equal(view.purchased.spentToday, null, 'the same cycle numbers are not today');
+});
+
+test('a today window the provider honoured is reported', () => {
+  const realToday = { totalCost: 0.857, totalMonthlyCredits: 0, totalPurchasedCredits: 0.857, totalFreeCredits: 0 };
+  const view = normalize(
+    { whoami, credits: purchasedCredits, subscription, summary: cycleSummary, today: realToday },
+    { periodStart: '2026-11-17T19:19:16.000Z', sinceToday: '2026-12-09T03:00:00.000Z' },
+  );
+  assert.equal(view.purchased.spentToday, 0.857);
+});
+
+test('without a cycle summary the balance is the only purchased fact', () => {
+  const view = normalize({ whoami, credits: purchasedCredits, subscription, summary: null, today: null });
+  assert.equal(view.purchased.remaining, 8.3902802348);
+  assert.equal(view.purchased.spentCycle, null);
+  assert.equal(view.purchased.source, 'credits');
+  assert.equal(view.cycleTotals, null);
+});

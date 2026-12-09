@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import { pathToFileURL } from 'node:url';
-
 /**
  * Minimal React stand-in.
  *
@@ -165,5 +165,56 @@ test('the panel renders no day bar before the first payload', async () => {
   const tree = panel.component(panel.options.inject());
   assert.equal(tree.type, 'section');
   assert.equal(walk(tree, (node) => node.props?.['data-day'] !== undefined).length, 0);
+});
+
+test('the dictionaries cover the on-demand and membership keys too', async () => {
+  const { apply } = await loadClient();
+  const dictionaries = {};
+  const { ctx } = fakeContext();
+  ctx.locale.register = (namespace, dicts) => {
+    dictionaries[namespace] = dicts;
+    return () => {};
+  };
+  apply(ctx, { refreshSeconds: 60 });
+  const { en: english, 'pt-BR': portuguese } = dictionaries['token-usage'];
+  for (const key of [
+    'provider',
+    'purchased',
+    'purchasedTitle',
+    'purchasedRemaining',
+    'purchasedSpent',
+    'moatSaved',
+    'moatApplied',
+    'moatEstimate',
+    'moatListPrice',
+    'moatMemberPrice',
+    'cycles',
+    'cycleClosed',
+    'notePurchasedFromSummary',
+  ]) {
+    assert.equal(typeof english[key], 'string', `en has ${key}`);
+    assert.equal(typeof portuguese[key], 'string', `pt-BR has ${key}`);
+  }
+  assert.equal(english.provider, 'Provider');
+  assert.equal(portuguese.provider, 'Provedor');
+  assert.equal(english.purchasedTitle, 'Bought credit');
+});
+
+test('the panel keeps the provider and language memory keys apart', async () => {
+  const source = fs.readFileSync(new URL('../client.js', import.meta.url), 'utf8');
+  assert.ok(source.includes("'token-usage:language'"));
+  assert.ok(source.includes("'token-usage:account'"));
+  // The provider picker only appears when there is more than one account.
+  assert.ok(source.includes('accounts.length > 1'));
+});
+
+test('the provider picker is gated on more than one account', async () => {
+  const source = fs.readFileSync(new URL('../client.js', import.meta.url), 'utf8');
+  const gate = source.slice(source.indexOf('accounts.length > 1'), source.indexOf('accounts.length > 1') + 400);
+  assert.ok(gate.includes('value: account?.id'), 'the picker takes the account on screen');
+  assert.ok(gate.includes('onChange: chooseAccount'), 'picking one switches the page');
+  // Rendering it unconditionally would add a dead control to every install.
+  const header = source.slice(source.indexOf('const rightGroup'), source.indexOf('return h(\n        \'section\''));
+  assert.equal(header.split('h(Picker,').length - 1, 2, 'two pickers: provider and language');
 });
 

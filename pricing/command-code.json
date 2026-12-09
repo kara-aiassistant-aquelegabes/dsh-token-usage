@@ -3,14 +3,49 @@
   "account": "command-code",
   "currency": "USD",
   "unit": 1000000,
-  "generatedAt": "2026-12-04T20:59:29.256Z",
+  "generatedAt": "2026-12-09T15:38:21.686Z",
   "source": {
-    "kind": "docs",
-    "path": "https://commandcode.ai/docs/plans/goat",
-    "models": 113
+    "kind": "archive",
+    "path": "/app/data/command-code/data/registry.json",
+    "models": 114
+  },
+  "membership": {
+    "id": "moat",
+    "label": "MOAT",
+    "perMonthUsd": 5,
+    "source": "https://commandcode.ai/moat",
+    "fetchedAt": "2026-12-09T15:38:17.383Z"
+  },
+  "priceKeys": {
+    "glm-5-3-flash": "z-ai/glm-5.3-flash",
+    "glm-5-3": "zai-org/GLM-5.3",
+    "deepseek-v4-1-flash": "deepseek/deepseek-v4.1-flash",
+    "ling-3-1-flash-1019": "inclusionai/ling-3.1-flash-1019",
+    "ling-3-1-flash": "inclusionai/ling-3.1-flash",
+    "kimi-k3": "moonshotai/Kimi-K3"
   },
   "models": {
     "stealth/glyph-cluster:free": {
+      "input": 0,
+      "output": 0,
+      "cacheRead": 0,
+      "cacheWrite": null,
+      "tiers": [
+        {
+          "maxPromptTokens": null,
+          "rates": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": null
+          }
+        }
+      ],
+      "peak": null,
+      "multiplier": 0,
+      "deal": "Free"
+    },
+    "stealth/tinsel-alpha:free": {
       "input": 0,
       "output": 0,
       "cacheRead": 0,
@@ -182,7 +217,15 @@
         }
       ],
       "peak": null,
-      "multiplier": 1
+      "multiplier": 1,
+      "memberRates": {
+        "input": 1.8,
+        "output": 9,
+        "cacheRead": 0.18,
+        "cacheWrite": null,
+        "band": null,
+        "savePercent": 40
+      }
     },
     "moonshotai/Kimi-K2.7-Code": {
       "input": 0.95,
@@ -296,7 +339,15 @@
         }
       ],
       "peak": null,
-      "multiplier": 1
+      "multiplier": 1,
+      "memberRates": {
+        "input": 0.045,
+        "output": 0.15,
+        "cacheRead": 0.009,
+        "cacheWrite": null,
+        "band": null,
+        "savePercent": 70
+      }
     },
     "z-ai/glm-5.3-flashx": {
       "input": 0.37,
@@ -334,7 +385,15 @@
         }
       ],
       "peak": null,
-      "multiplier": 1
+      "multiplier": 1,
+      "memberRates": {
+        "input": 0.49,
+        "output": 1.54,
+        "cacheRead": 0.091,
+        "cacheWrite": null,
+        "band": null,
+        "savePercent": 65
+      }
     },
     "zai-org/GLM-5.2": {
       "input": 1.4,
@@ -729,7 +788,15 @@
           "cacheWrite": null
         }
       },
-      "multiplier": 1
+      "multiplier": 1,
+      "memberRates": {
+        "input": 0.06,
+        "output": 0.24,
+        "cacheRead": 0.0012,
+        "cacheWrite": null,
+        "band": "offPeak",
+        "savePercent": 60
+      }
     },
     "deepseek/deepseek-v4.1-flash-fast": {
       "input": 0.16,
@@ -1094,7 +1161,15 @@
         }
       ],
       "peak": null,
-      "multiplier": 1
+      "multiplier": 1,
+      "memberRates": {
+        "input": 0.12,
+        "output": 0.36,
+        "cacheRead": 0.024,
+        "cacheWrite": null,
+        "band": null,
+        "savePercent": 60
+      }
     },
     "inclusionai/ling-3.1-flash": {
       "input": 0.3,
@@ -1113,7 +1188,15 @@
         }
       ],
       "peak": null,
-      "multiplier": 1
+      "multiplier": 1,
+      "memberRates": {
+        "input": 0.15,
+        "output": 0.45,
+        "cacheRead": 0.03,
+        "cacheWrite": null,
+        "band": null,
+        "savePercent": 50
+      }
     },
     "stepfun/Step-5": {
       "input": 1,

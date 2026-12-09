@@ -168,17 +168,74 @@ per million tokens; context tiers with an explicit token limit; UTC peak windows
 and a promotion multiplier when the registry carries a discount. Rates are a
 snapshot. When the provider changes prices, regenerate the profile.
 
+The MOAT member price list comes from `https://commandcode.ai/moat`. It is a
+separate source with its own flags, because the registry does not carry it:
+
+```
+node scripts/build-pricing.mjs --moat-fetch          # read the live list
+node scripts/build-pricing.mjs --moat=page.html      # read a saved page
+```
+
+A build without either flag carries the previous MOAT section forward, so a
+regeneration never silently drops the member rates. The page is joined to the
+registry by model name, with an explicit alias table for the names that differ;
+a model the page lists and the profile cannot place fails the build.
+
 The money in the meters and in the cycle card is the provider's. The per-model
 cost is an estimate: exact tokens multiplied by the profile. The panel shows
 today's provider number next to the local estimate so the difference is visible.
 Title generation, aborted attempts and retries may not appear in the session log,
 which is why the provider number wins.
 
+## On-demand credit and the membership
+
+The provider reports three balances: plan credit, purchased credit and free
+credit. The plan pool is what the meters already show. Purchased credit is a
+separate pool, only spent once the plan credit is gone, and the panel shows:
+
+- the balance left, in the cycle card and in its own card;
+- how much of the cycle spend came from it, from the summary's
+  `totalPurchasedCredits`, which is the one window where the provider splits the
+  spend by credit bucket.
+
+The provider has no purchase list. `GET /alpha/billing/invoices`, `/purchases`,
+`/transactions` and `/topups` answer 404, so the panel never claims to list
+top-ups: it shows the spend, which is a provider number, and the balance, which is
+another provider number.
+
+The MOAT card prices the cycle's member-model calls at both published rates and
+reports the difference as `savedUsd`. The verdict next to it is `applied` only
+when the provider's own plan spend matches the member price within 15%. Anything
+else is reported as an estimate, including the case where the provider never
+answered.
+
+The provider also has no cycle history. `GET /alpha/usage/summary` returns the
+cycle that starts at the subscription period and ignores a custom `since` inside
+it, and its `daily` array is always empty. The plugin therefore keeps its own
+history in `$DSH_HOME/token-usage/credits.json`: one entry per account and cycle,
+written when a reading changes something, capped at `remote.cyclesKept` entries
+(24 by default). `remote.creditsHistory: false` turns it off.
+
+## Choosing a provider
+
+The Host lists every account it discovered, one per provider adapter whose routes
+appear in the profile's model configuration. With a single account the header has
+no picker and looks exactly as before. With two or more, a `Provider` control
+appears next to the language control; the choice is remembered per browser
+(`localStorage`, key `token-usage:account`) and falls back to the first account
+with usage when the saved one is gone.
+
+Adding a provider is a Host change, not a client one: create
+`lib/adapters/<id>.js` exporting the same contract as `command-code.js`, register
+it in `lib/adapters/index.js`, and give it a price profile. Discovery, the picker
+and the route pick it up without touching `client.js`.
+
 ## Privacy
 
-The summary route returns costs, counts, tokens, model ids, provider route ids
-and quota windows. No prompt, session title, file path, e-mail or user id leaves
-the Host, and the credential never reaches the browser.
+The summary route returns costs, counts, tokens, model ids, provider route ids,
+quota windows and the credit balances and cycle history described above. No
+prompt, session title, file path, e-mail or user id leaves the Host, and the
+credential never reaches the browser.
 
 ## Development
 
@@ -200,8 +257,8 @@ code that runs is a named release rather than whatever the branch held at instal
 time.
 
 ```sh
-git tag -a v1.1.0 -m "v1.1.0"
-git push origin v1.1.0
+git tag -a v1.2.0 -m "v1.2.0"
+git push origin v1.2.0
 ```
 
 Then bump the tag in the consuming profile's dependency line and run

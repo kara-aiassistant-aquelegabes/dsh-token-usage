@@ -124,3 +124,46 @@ test('a failed refresh keeps the last good snapshot and marks it stale', async (
     globalThis.fetch = original;
   }
 });
+
+test('a successful reading reaches the credit history once per account', async () => {
+  const original = globalThis.fetch;
+  stubFetch();
+  const seen = [];
+  try {
+    const source = createRemoteSource({
+      accounts: config().accounts,
+      config: config(),
+      store: fakeStore(),
+      resolveKey: async () => 'k',
+      onReading: (reading) => seen.push(reading),
+    });
+    await source.read();
+    assert.equal(seen.length, 1);
+    assert.equal(seen[0].accountId, 'command-code');
+    assert.equal(seen[0].period.start, '2026-11-17T19:19:16.000Z');
+    assert.equal(seen[0].spend.monthly, 4.89);
+    assert.equal(seen[0].credits.monthlyRemaining, 65.08);
+  } finally {
+    globalThis.fetch = original;
+  }
+});
+
+test('a failing history hook never takes the reading down', async () => {
+  const original = globalThis.fetch;
+  stubFetch();
+  try {
+    const source = createRemoteSource({
+      accounts: config().accounts,
+      config: config(),
+      store: fakeStore(),
+      resolveKey: async () => 'k',
+      onReading: () => {
+        throw new Error('disk full');
+      },
+    });
+    const snapshot = await source.read();
+    assert.equal(snapshot.status, 'ok');
+  } finally {
+    globalThis.fetch = original;
+  }
+});
