@@ -102,8 +102,8 @@ day: a card below the chart shows its cost, how much of the series it is, which
 day it is out of 30, its requests and tokens, and the model that cost the most
 there. The table below the card lists only the models used on that day.
 
-Picking the same bar again, or "Ver o período", returns to the period tabs.
-Keyboard users reach every bar with Tab and open it with Enter or Space.
+Picking the same bar again, or the card's clear button, returns to the period
+tabs. Keyboard users reach every bar with Tab and open it with Enter or Space.
 
 The day breakdown comes in the same payload as the rest of the summary
 (`accounts[0].days[].models`), so opening a day costs no extra request. A day and
@@ -112,10 +112,12 @@ the period that contains it are computed in the same pass and always agree.
 ## Language
 
 The header has a language selector with Português (BR) and English. The panel
-starts in the Harness locale and remembers the choice per browser
-(`localStorage`, key `token-usage:language`). Every visible string goes through
-the panel dictionary, including the notes about the official reading and the
-models without a price.
+starts in the Harness locale (a locale such as `en-US` selects English) and
+remembers a manual choice per browser (`localStorage`, key
+`token-usage:language`). Every visible string goes through the panel dictionary,
+including the notes about the official reading and the models without a price.
+Those notes travel as `{ code, params }` in the summary payload instead of
+sentences, so a client renders them in the language it is showing.
 
 ## How the numbers are built
 

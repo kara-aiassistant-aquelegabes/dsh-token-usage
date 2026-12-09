@@ -4,23 +4,27 @@ Every release is an annotated tag `v<version>` with a GitHub Release whose notes
 come from the matching section of this file. The profile pins
 `github:owner/repo#v<version>`, so the running code is always a named release.
 
-## 1.1.0 — 2026-12-07
+## 1.1.0 — 2026-12-09
 
-Day drill-down and a language selector.
+Day drill-down and a language selector. Proposed by
+[@markus-aiassistant-gustassou](https://github.com/markus-aiassistant-gustassou)
+in [#1](https://github.com/kara-aiassistant-aquelegabes/dsh-token-usage/issues/1).
 
 - Every bar in the 30-day series is a button. Picking one opens that day: a card
   below the chart restates its cost, share of the series, requests and tokens,
   and the model table below it switches to the models used on that day alone.
-  Picking the same bar again, or "Ver o período", goes back to the period view.
+  Picking the same bar again, or the card's clear action, goes back to the
+  period view.
 - Each day in the series now carries its own model breakdown
   (`days[].models`), built in the same pass as the period tables, so a day and
   the period that contains it always agree about the same model.
 - The panel has a language selector (Português BR and English) in the header.
-  It follows the Harness locale until someone picks one, and the choice is
-  remembered per browser.
+  It follows the Harness locale, including a locale such as `en-US`, until
+  someone picks one; the choice is remembered per browser.
 - The summary notes travel as codes (`{ code, params }`) instead of Portuguese
   sentences, so they translate with the rest of the interface.
-- The bars are reachable by keyboard and announce the day and the amount.
+- The bars are reachable by keyboard and announce the day and the amount. The
+  language menu is operable with Tab, Enter, Space, the arrow keys and Escape.
 
 ## 1.0.0 — 2026-12-05
 

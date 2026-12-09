@@ -130,7 +130,7 @@ test('both dictionaries carry the day and language keys', async () => {
     return () => {};
   };
   apply(ctx, { refreshSeconds: 60 });
-  assert.ok(dictionaries['token-usage'], 'o painel registra os dicionarios');
+  assert.ok(dictionaries['token-usage'], 'the panel registers its dictionaries');
 
   const { en: english, 'pt-BR': portuguese } = dictionaries['token-usage'];
   // A key present in one dictionary and missing in the other would fall back to
@@ -138,11 +138,23 @@ test('both dictionaries carry the day and language keys', async () => {
   assert.deepEqual(Object.keys(english).sort(), Object.keys(portuguese).sort());
 
   for (const key of ['daySelected', 'dayClear', 'dayPosition', 'dayModels', 'noteRemoteError', 'language']) {
-    assert.equal(typeof english[key], 'string', `en tem ${key}`);
-    assert.equal(typeof portuguese[key], 'string', `pt-BR tem ${key}`);
+    assert.equal(typeof english[key], 'string', `en has ${key}`);
+    assert.equal(typeof portuguese[key], 'string', `pt-BR has ${key}`);
   }
   assert.equal(portuguese.language, 'Idioma');
   assert.equal(english.language, 'Language');
+});
+
+test('an English Harness locale selects the English dictionary', async () => {
+  const { apply } = await loadClient();
+  const { ctx, registrations } = fakeContext();
+  // "en-US" is the shape a browser locale usually has; matching it exactly
+  // against "en" would silently drop the panel back to Portuguese.
+  ctx.locale.getLocale = () => ({ active: 'en-US' });
+  apply(ctx, { refreshSeconds: 60 });
+  const panel = registrations.find((item) => item.options.name === 'main');
+  const tree = panel.component(panel.options.inject());
+  assert.equal(tree.props['aria-label'], 'Usage and spend');
 });
 
 test('the panel renders no day bar before the first payload', async () => {
