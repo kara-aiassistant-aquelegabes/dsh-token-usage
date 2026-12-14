@@ -101,10 +101,19 @@ test('a timeout becomes an explicit timeout error', async () => {
       options.signal.addEventListener('abort', () => reject(Object.assign(new Error('aborted'), { name: 'TimeoutError' })));
     });
   };
-  await assert.rejects(
-    () => read({ apiKey: 'x', fetchImpl, timeoutMs: 20, sinceToday: '2026-11-27T03:00:00.000Z' }),
-    (error) => error instanceof RemoteError && error.code === 'timeout',
-  );
+  // `AbortSignal.timeout` holds an unref'd timer, so on a runner with nothing
+  // else pending the loop empties before the deadline and the test is cancelled
+  // instead of awaited. This interval keeps the loop alive until the abort
+  // arrives.
+  const keepAlive = setInterval(() => {}, 1000);
+  try {
+    await assert.rejects(
+      () => read({ apiKey: 'x', fetchImpl, timeoutMs: 20, sinceToday: '2026-11-27T03:00:00.000Z' }),
+      (error) => error instanceof RemoteError && error.code === 'timeout',
+    );
+  } finally {
+    clearInterval(keepAlive);
+  }
 });
 
 const purchasedCredits = {
