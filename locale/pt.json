@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Uso e consumo",
-    "description": "Consumo e gasto de tokens por dia, semana e ciclo de cobrança, com a cota oficial do provedor quando ele expõe uma."
+    "description": "Consumo e gasto de tokens por dia, semana e ciclo de cobrança para Command Code e OpenCode Go, com a cota oficial de cada provedor."
   }
 }

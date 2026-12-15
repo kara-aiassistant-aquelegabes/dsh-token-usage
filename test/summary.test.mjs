@@ -97,7 +97,9 @@ test('without a provider reading, windows fall back to the local chain and confi
   assert.equal(windows[0].capUsd, 14);
   assert.ok(windows[0].usedUsd > 0);
   assert.equal(windows[2].capUsd, 70);
-  assert.equal(summary.notes.length > 0, true);
+  assert.equal(windows[0].unit, 'usd');
+  assert.equal(summary.accounts[0].notes.some((note) => note.code === 'noteRemoteError'), true);
+  assert.equal(summary.notes.some((note) => note.code === 'noteRemoteError'), false, 'the failure belongs to the account');
 });
 
 test('the day series has thirty local days ending today', () => {
@@ -152,7 +154,7 @@ test('models are grouped, sorted by cost, and unpriced models are flagged', () =
   const unpricedNote = summary.accounts[0].notes.find((note) => note.code === 'noteUnpriced');
   assert.ok(unpricedNote, 'the unpriced-model note is emitted');
   assert.equal(unpricedNote.params.models, 'unknown/model');
-  assert.ok(summary.notes.some((note) => note.code === 'noteRemoteDisabled'));
+  assert.ok(summary.accounts[0].notes.some((note) => note.code === 'noteRemoteDisabled'));
 });
 
 test('an unmapped provider is grouped into the first account', () => {
@@ -277,4 +279,133 @@ test('the cycle history of the account comes from the ledger', () => {
 test('without a ledger the cycle list is empty, not broken', () => {
   const view = buildSummary({ rows: [], config, pricer, remote: { status: 'disabled', accounts: {}, errors: {} }, scan, now: NOW }).accounts[0];
   assert.deepEqual(view.cycles, []);
+});
+
+const percentWindows = [
+  { id: 'fiveHour', label: '5 horas', unit: 'percent', usedPercent: 30, capPercent: 100, resetsAt: NOW + 3_600_000, exceeded: false, status: 'ok', source: 'provider' },
+  { id: 'weekly', label: 'Semana', unit: 'percent', usedPercent: 100, capPercent: 100, resetsAt: NOW + 6 * DAY, exceeded: true, status: 'rate-limited', source: 'provider' },
+  { id: 'monthly', label: 'Ciclo', unit: 'percent', usedPercent: 50, capPercent: 100, resetsAt: Date.parse('2027-01-15T22:32:22.000Z'), exceeded: false, status: 'ok', source: 'provider' },
+];
+
+const percentAccount = {
+  id: 'opencode-go',
+  displayName: 'OpenCode Go',
+  adapter: 'opencode-go',
+  pricing: 'opencode-go',
+  quotaUnit: 'percent',
+  providers: ['opencode-go'],
+  fallbackCaps: { fiveHourUsd: 0, weeklyUsd: 0, cycleUsd: 0, cycleDay: 1 },
+};
+
+const percentConfig = { timeZone: 'America/Sao_Paulo', accounts: [percentAccount] };
+
+const percentPricer = {
+  cost: () => ({ usd: 0.25, priced: true, model: 'deepseek-v4.1-flash' }),
+  costPair: () => ({ listUsd: 0.25, memberUsd: 0.25, priced: true, member: false, model: 'deepseek-v4.1-flash' }),
+  membershipOf: () => null,
+  memberModels: () => new Set(),
+};
+
+const percentRow = (id, at) => ({
+  id,
+  sessionId: 's-open',
+  seq: 1,
+  at,
+  provider: 'opencode-go',
+  model: 'deepseek-v4.1-flash',
+  input: 1_000_000,
+  output: 100_000,
+  cacheRead: 0,
+  cacheWrite: 0,
+  reasoning: 0,
+});
+
+const percentRemote = {
+  status: 'ok',
+  fetchedAt: NOW,
+  errors: {},
+  accounts: {
+    'opencode-go': {
+      status: 'ok',
+      plan: null,
+      period: { start: '2026-11-27T03:00:00.000Z', end: '2026-12-27T03:00:00.000Z', status: null },
+      windows: percentWindows,
+      credits: null,
+      purchased: null,
+      cycleTotals: null,
+      today: null,
+      periodTotals: null,
+    },
+  },
+};
+
+test('percentage windows stay percentage and local calls belong to the OpenCode account', () => {
+  const rows = [percentRow('m1', NOW - 3_600_000)];
+  const summary = buildSummary({ rows, config: percentConfig, pricer: percentPricer, remote: percentRemote, scan, now: NOW });
+  const account = summary.accounts[0];
+  assert.equal(account.id, 'opencode-go');
+  assert.equal(account.quotaUnit, 'percent');
+  assert.equal(account.requests, 1);
+  assert.equal(account.windows[0].unit, 'percent');
+  assert.equal(account.windows[0].usedPercent, 30);
+  assert.equal(account.windows[0].capUsd, undefined);
+  assert.equal(account.windows[1].exceeded, true);
+  assert.equal(account.periods.cycle.requests, 1);
+  assert.equal(account.periods.cycle.usdSource, 'estimate');
+  assert.equal(account.moat.membership, null);
+  assert.deepEqual(account.cycles, []);
+  assert.equal(account.purchased, null);
+});
+
+test('a percentage account without a reading does not fabricate dollar windows', () => {
+  const offline = { status: 'error', fetchedAt: null, accounts: {}, errors: { 'opencode-go': 'timeout' } };
+  const summary = buildSummary({
+    rows: [percentRow('m1', NOW - 3_600_000)],
+    config: percentConfig,
+    pricer: percentPricer,
+    remote: offline,
+    scan,
+    now: NOW,
+  });
+  const account = summary.accounts[0];
+  assert.deepEqual(account.windows, []);
+  assert.equal(account.periods.today.requests, 1);
+  assert.equal(account.remoteStatus, 'error');
+  assert.ok(account.notes.some((note) => note.code === 'noteRemoteError'));
+});
+
+test('a percentage account keeps its last good percent reading when the refresh fails', () => {
+  const stale = { status: 'stale', fetchedAt: NOW - DAY, accounts: percentRemote.accounts, errors: { 'opencode-go': 'network' } };
+  const summary = buildSummary({ rows: [], config: percentConfig, pricer: percentPricer, remote: stale, scan, now: NOW });
+  const account = summary.accounts[0];
+  assert.equal(account.windows.length, 3);
+  assert.equal(account.windows[2].usedPercent, 50);
+  assert.equal(account.remoteStatus, 'stale');
+  assert.ok(account.notes.some((note) => note.code === 'noteRemoteStale'));
+});
+
+test('a provider failure stays on its own account', () => {
+  const mixed = {
+    status: 'stale',
+    fetchedAt: NOW,
+    errors: { 'opencode-go': 'http' },
+    accounts: {
+      'command-code': remote.accounts['command-code'],
+      'opencode-go': percentRemote.accounts['opencode-go'],
+    },
+  };
+  const summary = buildSummary({
+    rows: [],
+    config: { timeZone: 'America/Sao_Paulo', accounts: [config.accounts[0], percentAccount] },
+    pricer,
+    remote: mixed,
+    scan,
+    now: NOW,
+  });
+  const [cc, open] = summary.accounts;
+  assert.equal(cc.remoteStatus, 'ok');
+  assert.equal(cc.notes.some((note) => note.code === 'noteRemoteStale' || note.code === 'noteRemoteError'), false);
+  assert.equal(open.remoteStatus, 'stale');
+  assert.ok(open.notes.some((note) => note.code === 'noteRemoteStale'));
+  assert.equal(summary.notes.some((note) => note.code === 'noteRemoteStale'), false);
 });
