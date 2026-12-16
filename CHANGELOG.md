@@ -4,6 +4,18 @@ Every release is an annotated tag `v<version>` with a GitHub Release whose notes
 come from the matching section of this file. The profile pins
 `github:owner/repo#v<version>`, so the running code is always a named release.
 
+## 1.5.1 — 2026-12-16
+
+- **Panel empty state.** The all-panels-hidden message now appears only when
+  every panel switch is off. When some panels are enabled but have no data for
+  the selected account, the page shows a separate no-data message instead of an
+  empty body. Hiding only the quota windows on a quota-only OpenCode Go account
+  no longer claims that all panels are hidden.
+- **OpenCode Go usage URL.** The adapter builds
+  `https://<origin>/inference/go/v1/usage` from the provider origin, so a
+  configured base URL that already carries an inference path, a query string or
+  a fragment no longer duplicates the path.
+
 ## 1.5.0 — 2026-12-16
 
 OpenCode Go alongside Command Code, with percentage quota meters.
