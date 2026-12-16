@@ -76,7 +76,7 @@ test('read calls the documented route with the key and the plugin user agent', a
   assert.equal(calls[0].url, 'https://opencode.ai/inference/go/v1/usage');
   assert.equal(calls[0].options.headers.authorization, 'Bearer secret-key');
   assert.equal(calls[0].options.headers.accept, 'application/json');
-  assert.match(calls[0].options.headers['user-agent'], /^dsh-token-usage\//);
+  assert.equal(calls[0].options.headers['user-agent'], 'dsh-token-usage');
   assert.equal(calls[0].options.method, 'GET');
 });
 

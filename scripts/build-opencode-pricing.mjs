@@ -15,7 +15,7 @@ import { buildProfile, MODELS_URL } from './lib/opencode-pricing.mjs';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, '..');
 const OUT = path.join(ROOT, 'pricing', 'opencode-go.json');
-const USER_AGENT = 'dsh-token-usage/1.3.0 price builder';
+const USER_AGENT = 'dsh-token-usage price builder';
 
 const args = process.argv.slice(2);
 const check = args.includes('--check');
@@ -30,8 +30,8 @@ if (check && !fetchLive && sourceArg === undefined) {
     console.error('the OpenCode profile is missing, incomplete or for another account');
     process.exit(1);
   }
-  console.log(`perfil local valido (${models.length} modelos, ${current.skipped?.length ?? 0} sem preco)`);
-  console.log('para comparar com o provedor: node scripts/build-opencode-pricing.mjs --check --fetch');
+  console.log(`local profile valid (${models.length} models, ${current.skipped?.length ?? 0} unpriced)`);
+  console.log('compare with the provider: node scripts/build-opencode-pricing.mjs --check --fetch');
   process.exit(0);
 }
 
@@ -46,10 +46,10 @@ if (check) {
   const current = readProfile();
   if (current === null) process.exit(1);
   if (normalize(current) !== normalize(profile)) {
-    console.error('o perfil do OpenCode esta desatualizado; rode node scripts/build-opencode-pricing.mjs');
+    console.error('the OpenCode profile is out of date; run node scripts/build-opencode-pricing.mjs');
     process.exit(1);
   }
-  console.log(`perfil atualizado (${Object.keys(profile.models).length} modelos)`);
+  console.log(`profile up to date (${Object.keys(profile.models).length} models)`);
   process.exit(0);
 }
 
@@ -59,7 +59,7 @@ console.log(`profile written: ${OUT}`);
 console.log(
   `${Object.keys(profile.models).length} models, ${countPeak(profile)} with peak, ${countTiers(profile)} with tiers, ${skipped.length} skipped`,
 );
-for (const item of skipped) console.log(`sem preco: ${item.model} (${item.reason})`);
+for (const item of skipped) console.log(`unpriced: ${item.model} (${item.reason})`);
 
 async function fetchModels() {
   try {

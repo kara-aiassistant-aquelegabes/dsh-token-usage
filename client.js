@@ -80,6 +80,7 @@ window.__ModuleLoader__.load({
       daySeries: 'Last 30 days',
       daySeriesHint: 'Local estimate per day. The meters above are the provider numbers.',
       noUsage: 'No usage recorded yet. Use a model and come back.',
+      noLocalUsage: 'No calls through DSH recorded yet. The meters above come from the provider.',
       noModels: 'No usage in this period.',
       errorTitle: 'Could not read usage',
       errorRetry: 'Try again',
@@ -89,6 +90,8 @@ window.__ModuleLoader__.load({
       unpriced: 'Without a price',
       footerProvider:
         'Quota and spend come from the provider account API used by its own CLI. The per-model breakdown is a local estimate from exact token counts.',
+      footerQuota:
+        'The percentage quota comes from the provider. Dollar values and the per-model breakdown are local estimates from exact token counts.',
       footerLocal:
         'The provider reading is off or unavailable. Everything below is a local estimate from exact token counts.',
       footerAlpha:
@@ -124,6 +127,9 @@ window.__ModuleLoader__.load({
       notePurchasedFromSummary: 'Purchased credit paid part of this cycle. The provider has no purchase list, so this is the spend, not the top-ups.',
       notePurchasedFromBalance: 'Only the purchased balance is available; the provider did not say how much of it the cycle used.',
       purchasedHint: 'Credit bought on demand, separate from the plan pool.',
+      used: 'used',
+      remaining: '{value} remaining',
+      limitReached: 'limit reached',
       purchasedTitle: 'Bought credit',
       purchasedLeft: 'left',
       purchasedRemaining: 'Balance',
@@ -239,6 +245,7 @@ window.__ModuleLoader__.load({
       daySeries: 'Últimos 30 dias',
       daySeriesHint: 'Estimativa local por dia. Os medidores acima são os números do provedor.',
       noUsage: 'Nenhum uso registrado ainda. Use um modelo e volte.',
+      noLocalUsage: 'Nenhuma chamada pelo DSH registrada ainda. Os medidores acima vêm do provedor.',
       noModels: 'Sem uso neste período.',
       errorTitle: 'Não foi possível ler o consumo',
       errorRetry: 'Tentar de novo',
@@ -248,6 +255,8 @@ window.__ModuleLoader__.load({
       unpriced: 'Sem preço',
       footerProvider:
         'Cota e gasto vêm da API da conta que o próprio CLI do provedor usa. A quebra por modelo é estimativa local a partir dos tokens exatos.',
+      footerQuota:
+        'A cota em porcentagem vem do provedor. Os valores em dólares e a quebra por modelo são estimativas locais a partir dos tokens exatos.',
       footerLocal:
         'A leitura oficial está desligada ou indisponível. Tudo abaixo é estimativa local a partir dos tokens exatos.',
       footerAlpha:
@@ -283,6 +292,9 @@ window.__ModuleLoader__.load({
       notePurchasedFromSummary: 'Crédito comprado pagou parte deste ciclo. O provedor não tem lista de compras, então isto é o gasto, não as recargas.',
       notePurchasedFromBalance: 'Só o saldo comprado está disponível; o provedor não disse quanto o ciclo usou dele.',
       purchasedHint: 'Crédito comprado sob demanda, fora do bolo do plano.',
+      used: 'usado',
+      remaining: '{value} restante',
+      limitReached: 'limite atingido',
       purchasedTitle: 'Crédito comprado',
       purchasedLeft: 'restante',
       purchasedRemaining: 'Saldo',
@@ -398,6 +410,7 @@ window.__ModuleLoader__.load({
       daySeries: 'Últimos 30 días',
       daySeriesHint: 'Estimación local por día. Los medidores de arriba son las cifras del proveedor.',
       noUsage: 'Todavía no hay uso registrado. Usa un modelo y vuelve.',
+      noLocalUsage: 'Todavía no hay llamadas registradas a través de DSH. Los medidores de arriba vienen del proveedor.',
       noModels: 'Sin uso en este periodo.',
       errorTitle: 'No se pudo leer el consumo',
       errorRetry: 'Reintentar',
@@ -407,6 +420,8 @@ window.__ModuleLoader__.load({
       unpriced: 'Sin precio',
       footerProvider:
         'La cuota y el gasto vienen de la API de la cuenta que usa el propio CLI del proveedor. El desglose por modelo es una estimación local a partir de los tokens exactos.',
+      footerQuota:
+        'La cuota en porcentaje viene del proveedor. Los valores en dólares y el desglose por modelo son estimaciones locales a partir de los tokens exactos.',
       footerLocal:
         'La lectura del proveedor está desactivada o no está disponible. Todo lo de abajo es una estimación local a partir de los tokens exactos.',
       footerAlpha:
@@ -442,6 +457,9 @@ window.__ModuleLoader__.load({
       notePurchasedFromSummary: 'El crédito comprado pagó parte de este ciclo. El proveedor no tiene lista de compras, así que esto es el gasto, no las recargas.',
       notePurchasedFromBalance: 'Solo está disponible el saldo comprado; el proveedor no dijo cuánto usó el ciclo de él.',
       purchasedHint: 'Crédito comprado bajo demanda, separado del cupo del plan.',
+      used: 'usado',
+      remaining: '{value} restante',
+      limitReached: 'límite atingido',
       purchasedTitle: 'Crédito comprado',
       purchasedLeft: 'restante',
       purchasedRemaining: 'Saldo',
@@ -557,6 +575,7 @@ window.__ModuleLoader__.load({
       daySeries: '最近 30 天',
       daySeriesHint: '每日本地估算。上方仪表为提供商数据。',
       noUsage: '尚无用量记录。使用模型后再回来查看。',
+      noLocalUsage: '尚未记录通过 DSH 的调用。上方指标来自提供商。',
       noModels: '此周期内没有用量。',
       errorTitle: '无法读取用量',
       errorRetry: '重试',
@@ -566,6 +585,8 @@ window.__ModuleLoader__.load({
       unpriced: '无价格',
       footerProvider:
         '配额与花费来自提供商 CLI 自身调用的账户 API。按模型的分项是根据精确词元数得出的本地估算。',
+      footerQuota:
+        '百分比配额来自提供商。美元金额和按模型的分项是根据精确词元数得出的本地估算。',
       footerLocal:
         '提供商读取已关闭或不可用。以下全部为根据精确词元数得出的本地估算。',
       footerAlpha:
@@ -601,6 +622,9 @@ window.__ModuleLoader__.load({
       notePurchasedFromSummary: '已购额度支付了本周期的一部分。提供商没有购买记录接口，所以这里显示的是花费，而不是充值记录。',
       notePurchasedFromBalance: '只有已购余额可用；提供商没有说明本周期用了多少。',
       purchasedHint: '按需购买的额度，独立于套餐额度池。',
+      used: '已用',
+      remaining: '剩余 {value}',
+      limitReached: '已达到上限',
       purchasedTitle: '已购额度',
       purchasedLeft: '剩余',
       purchasedRemaining: '余额',
@@ -1822,7 +1846,15 @@ window.__ModuleLoader__.load({
             { id: 'all', label: t('all'), value: periods.all },
           ]
         : [];
-      const anyPanelVisible = PANEL_IDS.some((id) => visible(id));
+      const hasQuota = Array.isArray(account?.windows) && account.windows.length > 0;
+      const hasLocalUsage = account !== null && account.requests > 0;
+      const percentQuota =
+        account?.quotaUnit === 'percent' || (account?.windows ?? []).some((window) => window?.unit === 'percent');
+      const quotaPercent = (value) => `${numberLocale.format(value ?? 0)}%`;
+      const anyContent = hasQuota || hasLocalUsage;
+      const anyVisiblePanel =
+        (visible('windows') && hasQuota) ||
+        (hasLocalUsage && PANEL_IDS.some((id) => id !== 'windows' && visible(id)));
 
       return h(
         'section',
@@ -1839,229 +1871,298 @@ window.__ModuleLoader__.load({
             scanning
               ? h('p', { style: styles.note }, `${t('scanning')}: ${t('indexing', { done: data.scan.done, total: data.scan.total })}`)
               : null,
-            account === null || account.requests === 0
+            account === null || !anyContent
               ? h('div', { style: styles.empty }, t('noUsage'))
-              : !anyPanelVisible
+              : !anyVisiblePanel
                 ? h('div', { style: styles.empty, 'data-panels-all-hidden': true }, t('panelsAllHidden'))
                 : h(
-                  React.Fragment,
-                  null,
-                  visible('windows')
-                    ? h(
-                    'div',
-                    { style: styles.grid3, 'data-panel': 'windows' },
-                    (account.windows ?? []).map((window) => {
-                      const ratio = window.capUsd > 0 ? Math.min(1, window.usedUsd / window.capUsd) : 0;
-                      const color =
-                        ratio >= 0.9
-                          ? 'var(--dsw-alias-state-error-primary)'
-                          : ratio >= 0.7
-                            ? 'var(--dsw-alias-state-warn-primary)'
-                            : 'var(--dsw-alias-brand-primary)';
-                      const remaining = window.resetsAt ? window.resetsAt - Date.now() : null;
-                      const label = window.id === 'fiveHour' ? t('fiveHour') : window.id === 'weekly' ? t('weekly') : t('monthly');
-                      return h(
-                        'div',
-                        { key: window.id, style: styles.card },
-                        h(
+                    React.Fragment,
+                    null,
+                    hasQuota && visible('windows')
+                      ? h(
                           'div',
-                          { style: { display: 'flex', justifyContent: 'space-between', gap: 10, alignItems: 'baseline' } },
-                          h('span', { style: styles.cardLabel }, label),
-                          h(
-                            'span',
-                            { style: { ...styles.pill, fontSize: 10.5 }, title: window.source === 'provider' ? t('provider') : t('estimate') },
-                            window.source === 'provider' ? t('provider') : t('estimate'),
-                          ),
-                        ),
-                        h(
-                          'div',
-                          { style: styles.money },
-                          money(window.usedUsd),
-                          window.capUsd > 0 ? h('span', { style: styles.moneySmall }, ` ${t('of')} ${money(window.capUsd)}`) : h('span', { style: styles.moneySmall }, ` · ${t('noCap')}`),
-                        ),
-                        h(
-                          'div',
-                          { style: styles.bar, role: 'progressbar', 'aria-valuemin': 0, 'aria-valuemax': 100, 'aria-valuenow': Math.round(ratio * 100) },
-                          h('div', { style: { ...styles.barFill, width: `${Math.round(ratio * 100)}%`, background: color } }),
-                        ),
-                        h(
-                          'div',
-                          { style: styles.meta },
-                          h('span', null, window.capUsd > 0 ? percent(ratio) : '—'),
-                          window.id === 'monthly' && account.credits !== null
-                            ? h('span', null, `${t('credits')}: ${money(account.credits.monthlyRemaining)}`)
-                            : null,
-                          window.id === 'monthly' && account.credits !== null && account.credits.purchasedRemaining > 0
-                            ? h('span', { title: t('purchasedHint') }, `${t('purchasedLabel')}: ${money(account.credits.purchasedRemaining)}`)
-                            : null,
-                          h(
-                            'span',
-                            null,
-                            remaining === null || remaining <= 0 ? t('resetsSoon') : t('resetsIn', { value: duration(remaining) }),
-                          ),
-                        ),
-                      );
-                    }),
-                  )
-                    : null,
-                  visible('periods')
-                    ? h(
-                    'div',
-                    { style: styles.grid4, 'data-panel': 'periods' },
-                    periodsCards.map((item) =>
-                      h(
-                        'div',
-                        { key: item.id, style: styles.card },
-                        h('div', { style: styles.cardLabel }, item.label),
-                        h(
-                          'div',
-                          { style: styles.money },
-                          money(item.value.usd),
-                          item.value.usdSource === 'estimate' && data.remote?.status === 'ok'
-                            ? h('span', { style: { ...styles.pill, marginLeft: 6, fontSize: 10 } }, t('estimate'))
-                            : null,
-                        ),
-                        h(
-                          'div',
-                          { style: styles.meta },
-                          h('span', null, `${numberLocale.format(item.value.requests)} ${t('requests')}`),
-                          h('span', { title: exactTokens(item.value.tokens.total) }, `${tokens(item.value.tokens.total)} ${t('tokens')}`),
-                        ),
-                      ),
-                    ),
-                  )
-                    : null,
-                  visible('purchased') ? h(PurchasedCard, { t, account, money, percent }) : null,
-                  visible('moat') ? h(MoatCard, { t, account, money, percent, narrow }) : null,
-                  account.reconciliation
-                    ? h(
-                        'p',
-                        { style: styles.note },
-                        t('reconciliation', {
-                          provider: money(account.reconciliation.providerUsd),
-                          local: money(account.reconciliation.localUsd),
-                        }),
-                      )
-                    : null,
-                  visible('daily')
-                    ? h(
-                    'div',
-                    { style: styles.section, 'data-panel': 'daily' },
-                    h(
-                      'div',
-                      {
-                        style: {
-                          ...styles.sectionHead,
-                          flexDirection: narrow ? 'column' : 'row',
-                          alignItems: narrow ? 'flex-start' : 'baseline',
-                          gap: narrow ? 2 : 10,
-                        },
-                      },
-                      h('h2', { style: styles.sectionTitle }, t('daySeries')),
-                      h('span', { style: styles.sectionHint }, t('daySeriesHint')),
-                    ),
-                    h(DayChart, {
-                      days,
-                      max: maxBar,
-                      money,
-                      tokens,
-                      exactTokens,
-                      day,
-                      fullDay,
-                      narrow,
-                      t,
-                      selected: selectedDay,
-                      onSelect: (date) => setSelectedDay((current) => (current === date ? null : date)),
-                    }),
-                  )
-                    : null,
-                  visible('daily') && dayEntry !== null
-                    ? h(
-                        'div',
-                        { style: styles.section },
-                        h(DayDetail, {
-                          day: dayEntry,
-                          seriesTotal,
-                          dayCount: days.length,
-                          money,
-                          tokens,
-                          exactTokens,
-                          fullDay,
-                          t,
-                          locale,
-                          narrow,
-                          onClear: () => setSelectedDay(null),
-                          positionOf: (date) => {
-                            const index = days.findIndex((item) => item.date === date);
-                            return index < 0 ? null : index + 1;
-                          },
-                        }),
-                      )
-                    : null,
-                  visible('models')
-                    ? h(
-                    'div',
-                    { style: styles.section, 'data-panel': 'models' },
-                    h(
-                      'div',
-                      {
-                        style: {
-                          display: 'flex',
-                          alignItems: narrow ? 'flex-start' : 'center',
-                          justifyContent: 'space-between',
-                          gap: 10,
-                          flexDirection: narrow ? 'column' : 'row',
-                          flexWrap: 'wrap',
-                        },
-                      },
-                      h('h2', { style: styles.sectionTitle }, tableLabel),
-                      dayEntry !== null ? h('span', { style: styles.sectionHint }, t('dayTableHint')) : null,
-                      h(
-                        'div',
-                        {
-                          style: {
-                            marginLeft: narrow ? 0 : 'auto',
-                            width: narrow ? '100%' : 'auto',
-                            opacity: dayEntry !== null ? 0.5 : 1,
-                          },
-                        },
-                        h(SegmentedTabs, {
-                          items: periodItems,
-                          value: period,
-                          onChange: (next) => {
-                            setSelectedDay(null);
-                            setPeriod(next);
-                          },
-                          label: t('period'),
-                          size: 'sm',
-                        }),
-                      ),
-                    ),
-                    h(
-                      'div',
-                      {
-                        role: 'tabpanel',
-                        id: `token-usage-period-panel-${period}`,
-                        'aria-labelledby': `token-usage-period-tab-${period}`,
-                        style: { display: 'grid', gap: 10 },
-                      },
-                      models.length === 0
-                        ? h('p', { style: styles.note }, dayEntry !== null ? t('dayNoModels') : t('noModels'))
-                        : h(ModelTable, {
-                            models,
-                            total: dayEntry !== null ? dayEntry.usd : periods?.[period]?.localUsd ?? 0,
-                            t,
-                            money,
-                            tokens,
-                            exactTokens,
-                            locale,
-                            narrow,
+                          { style: styles.grid3, 'data-panel': 'windows' },
+                          account.windows.map((window) => {
+                            const isPercent = window.unit === 'percent';
+                            const used = isPercent ? window.usedPercent : window.usedUsd;
+                            const cap = isPercent ? window.capPercent : window.capUsd;
+                            const ratio =
+                              typeof cap === 'number' && cap > 0 && typeof used === 'number'
+                                ? Math.min(1, Math.max(0, used / cap))
+                                : 0;
+                            const exhausted = window.exceeded === true || ratio >= 0.9;
+                            const color = exhausted
+                              ? 'var(--dsw-alias-state-error-primary)'
+                              : ratio >= 0.7
+                                ? 'var(--dsw-alias-state-warn-primary)'
+                                : 'var(--dsw-alias-brand-primary)';
+                            const remaining = window.resetsAt ? window.resetsAt - Date.now() : null;
+                            const label =
+                              window.id === 'fiveHour'
+                                ? t('fiveHour')
+                                : window.id === 'weekly'
+                                  ? t('weekly')
+                                  : t('monthly');
+                            return h(
+                              'div',
+                              {
+                                key: window.id,
+                                style: styles.card,
+                                'data-quota': window.id,
+                                'data-unit': window.unit ?? 'usd',
+                              },
+                              h(
+                                'div',
+                                { style: { display: 'flex', justifyContent: 'space-between', gap: 10, alignItems: 'baseline' } },
+                                h('span', { style: styles.cardLabel }, label),
+                                h(
+                                  'span',
+                                  {
+                                    style: { ...styles.pill, fontSize: 10.5 },
+                                    title: window.source === 'provider' ? t('provider') : t('estimate'),
+                                  },
+                                  window.source === 'provider' ? t('provider') : t('estimate'),
+                                ),
+                              ),
+                              h(
+                                'div',
+                                { style: styles.money },
+                                isPercent
+                                  ? h(
+                                      React.Fragment,
+                                      null,
+                                      quotaPercent(window.usedPercent),
+                                      h('span', { style: styles.moneySmall }, ` ${t('used')}`),
+                                    )
+                                  : h(
+                                      React.Fragment,
+                                      null,
+                                      money(window.usedUsd),
+                                      window.capUsd > 0
+                                        ? h('span', { style: styles.moneySmall }, ` ${t('of')} ${money(window.capUsd)}`)
+                                        : h('span', { style: styles.moneySmall }, ` · ${t('noCap')}`),
+                                    ),
+                              ),
+                              h(
+                                'div',
+                                {
+                                  style: styles.bar,
+                                  role: 'progressbar',
+                                  'aria-valuemin': 0,
+                                  'aria-valuemax': 100,
+                                  'aria-valuenow': Math.round(ratio * 100),
+                                },
+                                h('div', { style: { ...styles.barFill, width: `${Math.round(ratio * 100)}%`, background: color } }),
+                              ),
+                              h(
+                                'div',
+                                { style: styles.meta },
+                                h(
+                                  'span',
+                                  window.exceeded ? { style: { color: 'var(--dsw-alias-state-error-primary)' } } : null,
+                                  isPercent
+                                    ? window.exceeded
+                                      ? t('limitReached')
+                                      : t('remaining', { value: percent(Math.max(0, 1 - ratio)) })
+                                    : cap > 0
+                                      ? percent(ratio)
+                                      : '—',
+                                ),
+                                window.id === 'monthly' && account.credits !== null && account.credits !== undefined
+                                  ? h('span', null, `${t('credits')}: ${money(account.credits.monthlyRemaining)}`)
+                                  : null,
+                                window.id === 'monthly' &&
+                                account.credits !== null &&
+                                account.credits !== undefined &&
+                                account.credits.purchasedRemaining > 0
+                                  ? h(
+                                      'span',
+                                      { title: t('purchasedHint') },
+                                      `${t('purchasedLabel')}: ${money(account.credits.purchasedRemaining)}`,
+                                    )
+                                  : null,
+                                h(
+                                  'span',
+                                  null,
+                                  remaining === null || remaining <= 0
+                                    ? t('resetsSoon')
+                                    : t('resetsIn', { value: duration(remaining) }),
+                                ),
+                              ),
+                            );
                           }),
-                    ),
-                  )
-                    : null,
-                  visible('cycles') ? h(CyclesSection, { t, account, money, stamp, day, narrow }) : null,
-                ),
+                        )
+                      : null,
+                    hasLocalUsage
+                      ? h(
+                          React.Fragment,
+                          null,
+                          visible('periods')
+                            ? h(
+                                'div',
+                                { style: styles.grid4, 'data-panel': 'periods' },
+                                periodsCards.map((item) =>
+                                  h(
+                                    'div',
+                                    { key: item.id, style: styles.card },
+                                    h('div', { style: styles.cardLabel }, item.label),
+                                    h(
+                                      'div',
+                                      { style: styles.money },
+                                      money(item.value.usd),
+                                      item.value.usdSource === 'estimate'
+                                        ? h('span', { style: { ...styles.pill, marginLeft: 6, fontSize: 10 } }, t('estimate'))
+                                        : null,
+                                    ),
+                                    h(
+                                      'div',
+                                      { style: styles.meta },
+                                      h('span', null, `${numberLocale.format(item.value.requests)} ${t('requests')}`),
+                                      h(
+                                        'span',
+                                        { title: exactTokens(item.value.tokens.total) },
+                                        `${tokens(item.value.tokens.total)} ${t('tokens')}`,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              )
+                            : null,
+                          visible('purchased') ? h(PurchasedCard, { t, account, money, percent }) : null,
+                          visible('moat') ? h(MoatCard, { t, account, money, percent, narrow }) : null,
+                          account.reconciliation
+                            ? h(
+                                'p',
+                                { style: styles.note },
+                                t('reconciliation', {
+                                  provider: money(account.reconciliation.providerUsd),
+                                  local: money(account.reconciliation.localUsd),
+                                }),
+                              )
+                            : null,
+                          visible('daily')
+                            ? h(
+                                'div',
+                                { style: styles.section, 'data-panel': 'daily' },
+                                h(
+                                  'div',
+                                  {
+                                    style: {
+                                      ...styles.sectionHead,
+                                      flexDirection: narrow ? 'column' : 'row',
+                                      alignItems: narrow ? 'flex-start' : 'baseline',
+                                      gap: narrow ? 2 : 10,
+                                    },
+                                  },
+                                  h('h2', { style: styles.sectionTitle }, t('daySeries')),
+                                  h('span', { style: styles.sectionHint }, t('daySeriesHint')),
+                                ),
+                                h(DayChart, {
+                                  days,
+                                  max: maxBar,
+                                  money,
+                                  tokens,
+                                  exactTokens,
+                                  day,
+                                  fullDay,
+                                  narrow,
+                                  t,
+                                  selected: selectedDay,
+                                  onSelect: (date) => setSelectedDay((current) => (current === date ? null : date)),
+                                }),
+                              )
+                            : null,
+                          visible('daily') && dayEntry !== null
+                            ? h(
+                                'div',
+                                { style: styles.section },
+                                h(DayDetail, {
+                                  day: dayEntry,
+                                  seriesTotal,
+                                  dayCount: days.length,
+                                  money,
+                                  tokens,
+                                  exactTokens,
+                                  fullDay,
+                                  t,
+                                  locale,
+                                  narrow,
+                                  onClear: () => setSelectedDay(null),
+                                  positionOf: (date) => {
+                                    const index = days.findIndex((item) => item.date === date);
+                                    return index < 0 ? null : index + 1;
+                                  },
+                                }),
+                              )
+                            : null,
+                          visible('models')
+                            ? h(
+                                'div',
+                                { style: styles.section, 'data-panel': 'models' },
+                                h(
+                                  'div',
+                                  {
+                                    style: {
+                                      display: 'flex',
+                                      alignItems: narrow ? 'flex-start' : 'center',
+                                      justifyContent: 'space-between',
+                                      gap: 10,
+                                      flexDirection: narrow ? 'column' : 'row',
+                                      flexWrap: 'wrap',
+                                    },
+                                  },
+                                  h('h2', { style: styles.sectionTitle }, tableLabel),
+                                  dayEntry !== null ? h('span', { style: styles.sectionHint }, t('dayTableHint')) : null,
+                                  h(
+                                    'div',
+                                    {
+                                      style: {
+                                        marginLeft: narrow ? 0 : 'auto',
+                                        width: narrow ? '100%' : 'auto',
+                                        opacity: dayEntry !== null ? 0.5 : 1,
+                                      },
+                                    },
+                                    h(SegmentedTabs, {
+                                      items: periodItems,
+                                      value: period,
+                                      onChange: (next) => {
+                                        setSelectedDay(null);
+                                        setPeriod(next);
+                                      },
+                                      label: t('period'),
+                                      size: 'sm',
+                                    }),
+                                  ),
+                                ),
+                                h(
+                                  'div',
+                                  {
+                                    role: 'tabpanel',
+                                    id: `token-usage-period-panel-${period}`,
+                                    'aria-labelledby': `token-usage-period-tab-${period}`,
+                                    style: { display: 'grid', gap: 10 },
+                                  },
+                                  models.length === 0
+                                    ? h('p', { style: styles.note }, dayEntry !== null ? t('dayNoModels') : t('noModels'))
+                                    : h(ModelTable, {
+                                        models,
+                                        total: dayEntry !== null ? dayEntry.usd : periods?.[period]?.localUsd ?? 0,
+                                        t,
+                                        money,
+                                        tokens,
+                                        exactTokens,
+                                        locale,
+                                        narrow,
+                                      }),
+                                ),
+                              )
+                            : null,
+                          visible('cycles') ? h(CyclesSection, { t, account, money, stamp, day, narrow }) : null,
+                        )
+                      : hasQuota
+                        ? h('div', { style: styles.empty }, t('noLocalUsage'))
+                        : null,
+                  ),
             h(
               'div',
               { style: { display: 'grid', gap: 6, marginTop: 4 } },
@@ -2073,8 +2174,16 @@ window.__ModuleLoader__.load({
               (account?.notes ?? []).map((note, index) =>
                 h('p', { key: `a${index}`, style: styles.note }, typeof note === 'string' ? note : t(note.code, note.params)),
               ),
-              h('p', { style: styles.note }, status === 'ok' || status === 'stale' ? t('footerProvider') : t('footerLocal')),
-              h('p', { style: styles.note }, t('footerAlpha')),
+              h(
+                'p',
+                { style: styles.note },
+                percentQuota
+                  ? t('footerQuota')
+                  : status === 'ok' || status === 'stale'
+                    ? t('footerProvider')
+                    : t('footerLocal'),
+              ),
+              percentQuota ? null : h('p', { style: styles.note }, t('footerAlpha')),
               h('p', { style: styles.note }, t('privacy')),
             ),
           ),
