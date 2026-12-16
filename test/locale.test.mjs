@@ -7,7 +7,7 @@ const LOCALES = ['en', 'pt', 'es', 'zh'];
 
 test('the package ships metadata for en, pt, es and zh', () => {
   const manifest = JSON.parse(fs.readFileSync(new URL('package.json', ROOT), 'utf8'));
-  assert.equal(manifest.version, '1.3.1');
+  assert.equal(manifest.version, '1.3.2');
   assert.equal(manifest.exports['./locale/*.json'], './locale/*.json');
 
   for (const locale of LOCALES) {
