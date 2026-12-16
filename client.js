@@ -33,12 +33,13 @@ window.__ModuleLoader__.load({
     const PANEL_ID = 'token-usage';
     const CONFIG_NAMESPACE = 'token-usage';
     const ROUTE = '/token-usage/summary';
-    const PANEL_IDS = ['windows', 'periods', 'purchased', 'moat', 'daily', 'models', 'cycles'];
+    const PANEL_IDS = ['windows', 'periods', 'purchased', 'moat', 'reconciliation', 'daily', 'models', 'cycles'];
     const PANEL_COPY = {
       windows: { label: 'panelWindows', hint: 'panelWindowsHint' },
       periods: { label: 'panelPeriods', hint: 'panelPeriodsHint' },
       purchased: { label: 'panelPurchased', hint: 'panelPurchasedHint' },
       moat: { label: 'panelMoat', hint: 'panelMoatHint' },
+      reconciliation: { label: 'panelReconciliation', hint: 'panelReconciliationHint' },
       daily: { label: 'panelDaily', hint: 'panelDailyHint' },
       models: { label: 'panelModels', hint: 'panelModelsHint' },
       cycles: { label: 'panelCycles', hint: 'panelCyclesHint' },
@@ -177,6 +178,8 @@ window.__ModuleLoader__.load({
       panelPurchasedHint: 'The bought credit balance and how much of the cycle it paid.',
       panelMoat: 'MOAT membership',
       panelMoatHint: 'The estimated membership saving against the list price.',
+      panelReconciliation: 'Today reconciliation',
+      panelReconciliationHint: 'The provider and local estimate for today side by side.',
       panelDaily: '30-day series',
       panelDailyHint: 'The bar chart and the selected-day detail.',
       panelModels: 'Model table',
@@ -345,6 +348,8 @@ window.__ModuleLoader__.load({
       panelPurchasedHint: 'O saldo de crédito comprado e quanto do ciclo ele pagou.',
       panelMoat: 'Assinatura MOAT',
       panelMoatHint: 'A economia estimada da assinatura contra a tarifa de lista.',
+      panelReconciliation: 'Reconciliação de hoje',
+      panelReconciliationHint: 'O provedor e a estimativa local de hoje lado a lado.',
       panelDaily: 'Série de 30 dias',
       panelDailyHint: 'O gráfico de barras e o detalhe do dia selecionado.',
       panelModels: 'Tabela de modelos',
@@ -513,6 +518,8 @@ window.__ModuleLoader__.load({
       panelPurchasedHint: 'El saldo de crédito comprado y cuánto del ciclo pagó.',
       panelMoat: 'Membresía MOAT',
       panelMoatHint: 'El ahorro estimado de la membresía frente al precio de lista.',
+      panelReconciliation: 'Reconciliación de hoy',
+      panelReconciliationHint: 'El proveedor y la estimación local de hoy lado a lado.',
       panelDaily: 'Serie de 30 días',
       panelDailyHint: 'El gráfico de barras y el detalle del día seleccionado.',
       panelModels: 'Tabla de modelos',
@@ -681,6 +688,8 @@ window.__ModuleLoader__.load({
       panelPurchasedHint: '购买的额度余额及其在本周期支付的比例。',
       panelMoat: 'MOAT 会员',
       panelMoatHint: '相对于标价的会员节省估算。',
+      panelReconciliation: '今日对账',
+      panelReconciliationHint: '并排显示提供商与本地估算的今日数据。',
       panelDaily: '30 天走势',
       panelDailyHint: '柱状图和选中日期的明细。',
       panelModels: '模型明细',
@@ -1640,13 +1649,10 @@ window.__ModuleLoader__.load({
             load();
           }, 650);
         };
-        const onAccount = () => setChosen(readSavedAccount());
         window.addEventListener('token-usage:config-changed', onConfig);
-        window.addEventListener('token-usage:account-changed', onAccount);
         return () => {
           if (timer !== null) clearTimeout(timer);
           window.removeEventListener('token-usage:config-changed', onConfig);
-          window.removeEventListener('token-usage:account-changed', onAccount);
         };
       }, [load]);
 
@@ -1908,7 +1914,7 @@ window.__ModuleLoader__.load({
               account.moat.membership !== null &&
               account.moat.membership !== undefined) ||
             (visible('cycles') && Array.isArray(account.cycles) && account.cycles.length > 0) ||
-            (account.reconciliation !== null && account.reconciliation !== undefined)));
+            (visible('reconciliation') && account.reconciliation !== null && account.reconciliation !== undefined)));
 
       return h(
         'section',
@@ -2086,10 +2092,10 @@ window.__ModuleLoader__.load({
                             : null,
                           visible('purchased') ? h(PurchasedCard, { t, account, money, percent }) : null,
                           visible('moat') ? h(MoatCard, { t, account, money, percent, narrow }) : null,
-                          account.reconciliation
+                          visible('reconciliation') && account.reconciliation
                             ? h(
                                 'p',
-                                { style: styles.note },
+                                { style: styles.note, 'data-panel': 'reconciliation' },
                                 t('reconciliation', {
                                   provider: money(account.reconciliation.providerUsd),
                                   local: money(account.reconciliation.localUsd),
@@ -2698,74 +2704,6 @@ window.__ModuleLoader__.load({
       );
     }
 
-    /**
-     * Provider selector in the global sidebar footer. It reads the discovered
-     * accounts from the lightweight health route and shares the same stored
-     * choice as the page picker.
-     */
-    function ProviderFooter(props) {
-      const t = typeof props.t === 'function' ? props.t : (key) => key;
-      const wide = props.wide !== false;
-      const [accounts, setAccounts] = React.useState([]);
-      const [chosen, setChosen] = React.useState(() => readSavedAccount());
-
-      React.useEffect(() => {
-        let cancelled = false;
-        (async () => {
-          try {
-            const response = await fetch('/token-usage/health', {
-              method: 'GET',
-              credentials: 'same-origin',
-              headers: { accept: 'application/json' },
-            });
-            if (!response.ok) return;
-            const body = await response.json();
-            if (!cancelled && Array.isArray(body?.accounts)) {
-              setAccounts(body.accounts.filter((item) => item && typeof item.id === 'string'));
-            }
-          } catch {
-            /* the selector stays absent while the Host is unavailable */
-          }
-        })();
-        return () => {
-          cancelled = true;
-        };
-      }, []);
-
-      if (!wide || accounts.length === 0) return null;
-      const options = accounts.map((item) => ({ value: item.id, label: item.displayName ?? item.id }));
-      const saved = readSavedAccount();
-      const current = options.some((option) => option.value === chosen)
-        ? chosen
-        : options.find((option) => option.value === saved)?.value ?? options[0].value;
-      const choose = (id) => {
-        setChosen(id);
-        saveAccount(id);
-        if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
-          try {
-            window.dispatchEvent(new Event('token-usage:account-changed'));
-          } catch {
-            /* the page also reads the saved account on mount */
-          }
-        }
-      };
-      return h(
-        'div',
-        { style: { width: '100%', padding: '0 8px 6px', boxSizing: 'border-box' }, 'data-token-usage-provider': true },
-        h(SearchableSelect, {
-          label: t('provider'),
-          value: current,
-          options,
-          onChange: choose,
-          placeholder: t('chooseProvider'),
-          searchLabel: t('searchProviders'),
-          emptyMessage: t('noProviders'),
-          clearLabel: t('clearSearch'),
-          portal: true,
-        }),
-      );
-    }
-
     function apply(ctx, config) {
       const t = ctx.locale.bind(NS);
       ctx.effect(() => ctx.locale.register(NS, { en, pt, es, zh }), 'token-usage: dictionaries');
@@ -2792,17 +2730,6 @@ window.__ModuleLoader__.load({
             }),
           },
           PluginSettings,
-        ),
-      );
-      ctx.slots.inject('sidebar.footer.action', () =>
-        ctx.slots.register(
-          {
-            name: 'sidebar.footer.action',
-            id: 'token-usage-provider',
-            locale: NS,
-            inject: () => ({}),
-          },
-          ProviderFooter,
         ),
       );
       ctx.slots.inject('main', () =>

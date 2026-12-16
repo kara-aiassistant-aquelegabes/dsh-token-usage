@@ -11,7 +11,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const PANEL_IDS = ['windows', 'periods', 'purchased', 'moat', 'daily', 'models', 'cycles'];
+const PANEL_IDS = ['windows', 'periods', 'purchased', 'moat', 'reconciliation', 'daily', 'models', 'cycles'];
 const failures = [];
 const warnings = [];
 const checks = [];
@@ -153,7 +153,7 @@ check('the patch still names no credential or provider host', !/COMMAND_CODE|api
 // 1.4: per-panel visibility switches.
 const configSource = fs.readFileSync(path.join(ROOT, 'lib/config.js'), 'utf8');
 check(
-  'config exposes the seven panel switches as volatile',
+  'config exposes the eight panel switches as volatile',
   PANEL_IDS.every((id) => new RegExp(`${id}:\\s*z\\.boolean\\(\\)[^\\n]*\\.volatile\\(\\)`).test(configSource)),
 );
 check('client registers the Options settings tab', client.includes("value: 'options'") && client.includes('token-usage-settings-tab-options'));
@@ -164,6 +164,11 @@ check(
 check(
   'client gates every panel section',
   PANEL_IDS.every((id) => client.includes(`'data-panel': '${id}'`)),
+);
+const clientPanelIds = [...client.matchAll(/'data-panel':\s*'([^']+)'/g)].map((match) => match[1]);
+check(
+  'every data-panel in the client has a switch',
+  clientPanelIds.length === PANEL_IDS.length && PANEL_IDS.every((id) => clientPanelIds.includes(id)),
 );
 check('client has an all-panels-hidden message', client.includes('panelsAllHidden'));
 check('MOAT card is exclusive to Command Code', client.includes("account?.adapter !== 'command-code'"));
@@ -176,7 +181,10 @@ check(
     client.includes("icon: h(IconRefreshOutlineRegular, { size: 18 })") &&
     client.includes("'data-refresh': true"),
 );
-check('client registers the sidebar provider selector', client.includes("name: 'sidebar.footer.action'") && client.includes('function ProviderFooter'));
+check(
+  'provider selector lives in the usage page, not the DSH sidebar footer',
+  !client.includes("name: 'sidebar.footer.action'") && !client.includes('function ProviderFooter'),
+);
 
 // 1.5: OpenCode Go percentage account and local breakdown.
 const goProfile = readJson('pricing/opencode-go.json');

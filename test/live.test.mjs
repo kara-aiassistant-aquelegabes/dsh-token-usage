@@ -17,7 +17,7 @@ test('liveConfig merges projected settings over the apply-time config and unwrap
     timeZone: 'America/Sao_Paulo',
     refreshSeconds: 60,
     remote: { enabled: true, timeoutMs: 8000, credential: 'KEEP', cacheSeconds: 60 },
-    panels: { windows: true, periods: true, purchased: true, moat: true, daily: true, models: true, cycles: true },
+    panels: { windows: true, periods: true, purchased: true, moat: true, reconciliation: true, daily: true, models: true, cycles: true },
   };
   const ctx = {
     get(name) {
@@ -37,7 +37,7 @@ test('liveConfig merges projected settings over the apply-time config and unwrap
     timeZone: 'UTC',
     refreshSeconds: 60,
     remote: { enabled: false, timeoutMs: 8000, credential: 'KEEP', cacheSeconds: 120 },
-    panels: { windows: true, periods: true, purchased: true, moat: true, daily: false, models: true, cycles: true },
+    panels: { windows: true, periods: true, purchased: true, moat: true, reconciliation: true, daily: false, models: true, cycles: true },
   });
   resetLiveConfig();
 });

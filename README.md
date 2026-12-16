@@ -85,6 +85,7 @@ Optional fields:
       periods: true
       purchased: true
       moat: true
+      reconciliation: true
       daily: true
       models: true
       cycles: true
@@ -102,10 +103,12 @@ tabs:
   (number, 10 to 600) and `remote.cyclesKept` (number, 1 to 120).
 - **Options:** every independent switch, grouped under labeled subsections.
   **Remote reading** holds `remote.enabled` and `remote.creditsHistory`; **Visible
-  panels** holds one native switch per section of the usage page. All seven
-  start visible. The panel header, provider picker, errors, scan state and
-  footer notes stay visible because they are status, not panels. The MOAT card
-  is exclusive to the Command Code account.
+  panels** holds one native switch per section of the usage page: the quota
+  windows, period totals, purchased credit, MOAT card, today reconciliation
+  line, 30-day series, model table and cycle history. All eight start visible.
+  The panel header, provider picker, errors, scan state and footer notes stay
+  visible because they are status or controls, not panels. The MOAT card is
+  exclusive to the Command Code account.
 
 The panel header pairs the icon-only refresh button and the settings gear in
 one non-wrapping action group, refresh on the left and the gear last. A save in
@@ -358,13 +361,11 @@ written when a reading changes something, capped at `remote.cyclesKept` entries
 ## Choosing a provider
 
 The Host lists every account it discovered, one per provider adapter whose routes
-appear in the profile's model configuration. The global sidebar footer shows a
-searchable `Provider` selector whenever accounts are discovered, so the active
-provider can be changed without opening the usage page; it is hidden in the
-collapsed rail. With two or more accounts the page header also shows the
-searchable select. Both share the choice remembered per browser (`localStorage`,
-key `token-usage:account`) and fall back to the first account with usage when
-the saved one is gone.
+appear in the profile's model configuration. The usage page header shows a
+searchable `Provider` selector when two or more accounts are discovered, so the
+active provider can be changed from the plugin page itself. The choice is
+remembered per browser (`localStorage`, key `token-usage:account`) and falls
+back to the first account with usage when the saved one is gone.
 
 Adding a provider is a Host change, not a client one: create
 `lib/adapters/<id>.js` exporting the same contract as `command-code.js` (plus
