@@ -186,8 +186,13 @@ it with:
 
 ```
 node scripts/build-pricing.mjs --fetch
+node scripts/build-pricing.mjs --source=/path/to/registry.json
 node scripts/build-pricing.mjs --check
 ```
+
+`--source` reads an archived registry file instead of the docs page. The
+plugin's maintainer container keeps that archive at
+`/app/data/internal-info/dsh-command-code-models/data/registry.json`.
 
 The profile stores, per model: input, output, cache-read and cache-write rates
 per million tokens; context tiers with an explicit token limit; UTC peak windows;
