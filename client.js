@@ -181,6 +181,7 @@ window.__ModuleLoader__.load({
       panelCycles: 'Cycle history',
       panelCyclesHint: 'The cycle history kept by this plugin.',
       panelsAllHidden: 'All panels are hidden. Open settings to show them again.',
+      panelsNoData: 'No visible panel has data for this account.',
       settingsYamlOnly: 'Accounts, dataDir, remote.credential and remote.baseURL are edited in the bundle YAML only and stay out of this form.',
       settingTimeZone: 'Time zone',
       settingTimeZoneHint: 'Time zone for the day, week and month buckets, for example America/Sao_Paulo.',
@@ -346,6 +347,7 @@ window.__ModuleLoader__.load({
       panelCycles: 'Histórico de ciclos',
       panelCyclesHint: 'O histórico de ciclos guardado por este plugin.',
       panelsAllHidden: 'Todos os painéis estão ocultos. Abra as configurações para mostrá-los de novo.',
+      panelsNoData: 'Nenhum painel visível tem dados para esta conta.',
       settingsYamlOnly: 'Contas, dataDir, remote.credential e remote.baseURL são editados só no YAML do bundle e ficam fora deste formulário.',
       settingTimeZone: 'Fuso horário',
       settingTimeZoneHint: 'Fuso horário dos blocos de dia, semana e mês, por exemplo America/Sao_Paulo.',
@@ -511,6 +513,7 @@ window.__ModuleLoader__.load({
       panelCycles: 'Historial de ciclos',
       panelCyclesHint: 'El historial de ciclos guardado por este plugin.',
       panelsAllHidden: 'Todos los paneles están ocultos. Abre los ajustes para mostrarlos de nuevo.',
+      panelsNoData: 'Ningún panel visible tiene datos para esta cuenta.',
       settingsYamlOnly: 'Las cuentas, dataDir, remote.credential y remote.baseURL se editan solo en el YAML del bundle y quedan fuera de este formulario.',
       settingTimeZone: 'Zona horaria',
       settingTimeZoneHint: 'Zona horaria para los bloques de día, semana y mes, por ejemplo America/Sao_Paulo.',
@@ -676,6 +679,7 @@ window.__ModuleLoader__.load({
       panelCycles: '周期历史',
       panelCyclesHint: '此插件保留的周期历史。',
       panelsAllHidden: '所有面板均已隐藏。打开设置重新显示。',
+      panelsNoData: '当前没有可见面板包含此账户的数据。',
       settingsYamlOnly: '账户、dataDir、remote.credential 和 remote.baseURL 只能在 bundle 的 YAML 中编辑，不在此表单中。',
       settingTimeZone: '时区',
       settingTimeZoneHint: '用于按日、周、月分组的时区，例如 America/Sao_Paulo。',
@@ -1852,9 +1856,22 @@ window.__ModuleLoader__.load({
         account?.quotaUnit === 'percent' || (account?.windows ?? []).some((window) => window?.unit === 'percent');
       const quotaPercent = (value) => `${numberLocale.format(value ?? 0)}%`;
       const anyContent = hasQuota || hasLocalUsage;
-      const anyVisiblePanel =
+      const anyPanelEnabled = PANEL_IDS.some((id) => visible(id));
+      const hasContent =
         (visible('windows') && hasQuota) ||
-        (hasLocalUsage && PANEL_IDS.some((id) => id !== 'windows' && visible(id)));
+        (hasLocalUsage &&
+          (visible('periods') ||
+            visible('daily') ||
+            visible('models') ||
+            (visible('purchased') && account.purchased !== null && account.purchased !== undefined) ||
+            (visible('moat') &&
+              account.adapter === 'command-code' &&
+              account.moat !== null &&
+              account.moat !== undefined &&
+              account.moat.membership !== null &&
+              account.moat.membership !== undefined) ||
+            (visible('cycles') && Array.isArray(account.cycles) && account.cycles.length > 0) ||
+            (account.reconciliation !== null && account.reconciliation !== undefined)));
 
       return h(
         'section',
@@ -1873,9 +1890,11 @@ window.__ModuleLoader__.load({
               : null,
             account === null || !anyContent
               ? h('div', { style: styles.empty }, t('noUsage'))
-              : !anyVisiblePanel
+              : !anyPanelEnabled
                 ? h('div', { style: styles.empty, 'data-panels-all-hidden': true }, t('panelsAllHidden'))
-                : h(
+                : !hasContent
+                  ? h('div', { style: styles.empty, 'data-panels-no-data': true }, t('panelsNoData'))
+                  : h(
                     React.Fragment,
                     null,
                     hasQuota && visible('windows')
