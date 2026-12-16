@@ -90,6 +90,23 @@ test('read accepts an explicit base URL at the API root', async () => {
   assert.equal(calls[0], 'https://opencode.ai/inference/go/v1/usage');
 });
 
+test('read builds the usage URL from the origin when baseURL carries another provider path', async () => {
+  const calls = [];
+  const fetchImpl = async (url) => {
+    calls.push(url);
+    return { status: 200, ok: true, async json() { return usage; } };
+  };
+  for (const baseURL of [
+    'https://opencode.ai/inference/go/openai/v1',
+    'https://opencode.ai/inference/go/anthropic',
+    'https://opencode.ai/inference/go/google/v1beta',
+    'https://opencode.ai/inference/go/v1?proxy=1#fragment',
+  ]) {
+    await read({ apiKey: 'x', baseURL, fetchImpl });
+  }
+  assert.deepEqual(calls, Array(4).fill('https://opencode.ai/inference/go/v1/usage'));
+});
+
 test('provider failures become explicit errors without the key', async () => {
   const key = 'secret-key-that-must-not-leak';
   for (const [status, code] of [

@@ -1105,6 +1105,44 @@ test('local calls add the period and day breakdown below percentage meters', asy
   harness.unmount();
 });
 
+test('hiding only the windows panel on a quota-only account does not claim all panels are hidden', async () => {
+  const { exports, harness } = await loadClient();
+  const snapshot = settingsSnapshot();
+  snapshot.value.panels.windows = false;
+  const form = fakeForm(snapshot);
+  const { ctx, registrations } = fakeContext({ active: 'en', configForms: { get: () => form } });
+  exports.apply(ctx, {});
+  const panel = findRegistration(registrations, 'main');
+  const t = ctx.locale.bind('token-usage');
+  const tree = renderSlot(harness, panel, t, { initialData: fixturePayload([percentAccount()]) });
+  const text = textOf(tree);
+  assert.ok(!text.includes('All panels are hidden'), 'the other switches are still on');
+  assert.ok(text.includes('No visible panel has data for this account.'));
+  assert.equal(walk(tree, (node) => node.props?.['data-panel'] !== undefined).length, 0);
+  harness.unmount();
+});
+
+test('visible panels with no data show the no-data state instead of an empty body', async () => {
+  const { exports, harness } = await loadClient();
+  const snapshot = settingsSnapshot();
+  for (const id of ['windows', 'periods', 'purchased', 'moat', 'daily', 'models', 'cycles']) {
+    snapshot.value.panels[id] = id === 'purchased';
+  }
+  const form = fakeForm(snapshot);
+  const { ctx, registrations } = fakeContext({ active: 'en', configForms: { get: () => form } });
+  exports.apply(ctx, {});
+  const panel = findRegistration(registrations, 'main');
+  const t = ctx.locale.bind('token-usage');
+  const account = fixtureAccount('command-code', 'Command Code');
+  account.purchased = null;
+  account.moat = null;
+  account.cycles = [];
+  const tree = renderSlot(harness, panel, t, { initialData: fixturePayload([account]) });
+  assert.ok(textOf(tree).includes('No visible panel has data for this account.'));
+  assert.ok(!textOf(tree).includes('All panels are hidden'));
+  harness.unmount();
+});
+
 test('the settings page shows localized unavailable and read-only states', async () => {
   const { exports, harness, primitives } = await loadClient();
   const { ctx, registrations } = fakeContext({ active: 'pt' });
