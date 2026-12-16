@@ -5,9 +5,10 @@
  * same-origin JSON route served by this bundle's Host half; it never sees the
  * provider credential and never computes usage from the transcript.
  *
- * The rendering uses the host theme tokens only, so light and dark follow the
- * shell. No Harness Client package is imported: React comes from the browser
- * module table and every control is local.
+ * The rendering uses the host theme tokens and the shared UI primitives, so
+ * light and dark follow the shell and controls match the rest of the Harness.
+ * React and the primitive atoms come from the browser module table; the
+ * factory stays lazy-CJS.
  *
  * @module @kara/dsh-token-usage/client
  */
@@ -16,9 +17,20 @@ window.__ModuleLoader__.load({
   factory(require) {
     const React = require('react');
     const h = React.createElement;
+    const {
+      Button,
+      Tooltip,
+      IconSettingsOutlineRegular,
+      SegmentedTabs,
+      Switch,
+      Input,
+      Menu,
+    } = require('@deepseek-ai/dsh-client-ui-primitives/client');
 
+    const PACKAGE_NAME = '@kara/dsh-token-usage';
     const NS = 'token-usage';
     const PANEL_ID = 'token-usage';
+    const CONFIG_NAMESPACE = 'token-usage';
     const ROUTE = '/token-usage/summary';
 
     const en = {
@@ -27,6 +39,7 @@ window.__ModuleLoader__.load({
       subtitle: 'Tokens measured by the harness, provider quota when the provider exposes it.',
       refresh: 'Refresh',
       updated: 'updated {value} ago',
+      loading: 'Loading usage',
       indexing: 'indexing {done} of {total} sessions',
       plan: 'Plan',
       cycle: 'cycle {start} to {end}',
@@ -60,6 +73,7 @@ window.__ModuleLoader__.load({
       noModels: 'No usage in this period.',
       errorTitle: 'Could not read usage',
       errorRetry: 'Try again',
+      errorHttp: 'HTTP {status}',
       unreachable: 'The Host did not answer.',
       reconciliation: 'Today: provider {provider}, local estimate {local}',
       unpriced: 'Without a price',
@@ -77,10 +91,10 @@ window.__ModuleLoader__.load({
       scanning: 'Reading session logs',
       errors: '{value} sessions could not be read',
       credits: 'Credits left',
-      purchased: 'purchased',
+      purchased: 'Bought',
+      purchasedLabel: 'purchased',
       free: 'free',
       unknownModel: 'unpriced model',
-      language: 'Language',
       daySelected: 'Selected day',
       dayClear: 'Show period',
       dayShare: '{value} of the series',
@@ -99,7 +113,6 @@ window.__ModuleLoader__.load({
       noteScanErrors: '{value} sessions could not be read.',
       notePurchasedFromSummary: 'Purchased credit paid part of this cycle. The provider has no purchase list, so this is the spend, not the top-ups.',
       notePurchasedFromBalance: 'Only the purchased balance is available; the provider did not say how much of it the cycle used.',
-      purchased: 'Bought',
       purchasedHint: 'Credit bought on demand, separate from the plan pool.',
       purchasedTitle: 'Bought credit',
       purchasedLeft: 'left',
@@ -121,14 +134,55 @@ window.__ModuleLoader__.load({
       cyclesHint: 'Kept by this plugin. The provider has no statement route.',
       cycleClosed: 'closed',
       balance: 'Bought left',
+      durationDays: '{days}d {hours}h',
+      durationHours: '{hours}h {minutes}m',
+      durationMinutes: '{minutes}m',
+      cycleColumn: 'Cycle',
+      chooseProvider: 'Select a provider',
+      searchProviders: 'Search providers',
+      noProviders: 'No matching providers',
+      clearSearch: 'Clear search',
+      openSettings: 'Open settings',
+      openSettingsFailed: 'Settings are unavailable right now.',
+      settingsTitle: 'Token usage settings',
+      settingsIntro: 'Panel and provider reading settings. Changes apply when you save.',
+      settingsCategories: 'Settings categories',
+      settingsGeneral: 'General',
+      settingsRemote: 'Remote',
+      settingsYamlOnly: 'Accounts, dataDir, remote.credential and remote.baseURL are edited in the bundle YAML only and stay out of this form.',
+      settingTimeZone: 'Time zone',
+      settingTimeZoneHint: 'Time zone for the day, week and month buckets, for example America/Sao_Paulo.',
+      settingRefreshSeconds: 'Refresh interval (seconds)',
+      settingRefreshSecondsHint: 'How often the panel reloads, from 10 to 3600 seconds.',
+      settingRemoteEnabled: 'Read from the provider API',
+      settingRemoteEnabledHint: 'Fetch the official quota and summary from the provider. Turning it off leaves only the local measurement.',
+      settingRemoteTimeout: 'Request timeout (ms)',
+      settingRemoteTimeoutHint: 'Deadline of each remote reading, from 1000 to 30000 ms.',
+      settingRemoteCacheSeconds: 'Cache lifetime (seconds)',
+      settingRemoteCacheSecondsHint: 'How long a remote reading is reused, from 10 to 600 seconds.',
+      settingRemoteCreditsHistory: 'Keep credit history',
+      settingRemoteCreditsHistoryHint: 'Store one entry per provider cycle in credits.json, because the provider API has no history route.',
+      settingRemoteCyclesKept: 'Cycles kept per account',
+      settingRemoteCyclesKeptHint: 'How many past cycles are stored per account, from 1 to 120.',
+      settingsSave: 'Save',
+      settingsSaving: 'Saving…',
+      settingsSaved: 'Saved',
+      settingsSaveFailed: 'The Host did not accept the change.',
+      settingsRestore: 'Restore',
+      settingsLoading: 'Loading settings…',
+      settingsUnavailable: 'Settings are unavailable: the configuration service is not running or this namespace is not served.',
+      settingsReadOnly: 'The Host configuration is read-only.',
+      settingsInvalid: 'Check the values: numbers must stay within their ranges and the time zone cannot be empty.',
+      settingsDirty: 'Unsaved changes',
     };
 
-    const ptBR = {
+    const pt = {
       panel: 'Consumo',
       title: 'Uso e consumo',
       subtitle: 'Tokens medidos pelo harness, cota do provedor quando ele expõe isso.',
       refresh: 'Atualizar',
       updated: 'atualizado há {value}',
+      loading: 'Carregando o consumo',
       indexing: 'indexando {done} de {total} sessões',
       plan: 'Plano',
       cycle: 'ciclo {start} a {end}',
@@ -162,6 +216,7 @@ window.__ModuleLoader__.load({
       noModels: 'Sem uso neste período.',
       errorTitle: 'Não foi possível ler o consumo',
       errorRetry: 'Tentar de novo',
+      errorHttp: 'HTTP {status}',
       unreachable: 'O Host não respondeu.',
       reconciliation: 'Hoje: provedor {provider}, estimativa local {local}',
       unpriced: 'Sem preço',
@@ -179,10 +234,10 @@ window.__ModuleLoader__.load({
       scanning: 'Lendo os logs de sessão',
       errors: '{value} sessões não puderam ser lidas',
       credits: 'Crédito restante',
-      purchased: 'comprado',
+      purchased: 'Comprados',
+      purchasedLabel: 'comprado',
       free: 'grátis',
       unknownModel: 'modelo sem preço',
-      language: 'Idioma',
       daySelected: 'Dia selecionado',
       dayClear: 'Ver o período',
       dayShare: '{value} da série',
@@ -201,7 +256,6 @@ window.__ModuleLoader__.load({
       noteScanErrors: '{value} sessões não puderam ser lidas.',
       notePurchasedFromSummary: 'Crédito comprado pagou parte deste ciclo. O provedor não tem lista de compras, então isto é o gasto, não as recargas.',
       notePurchasedFromBalance: 'Só o saldo comprado está disponível; o provedor não disse quanto o ciclo usou dele.',
-      purchased: 'Comprados',
       purchasedHint: 'Crédito comprado sob demanda, fora do bolo do plano.',
       purchasedTitle: 'Crédito comprado',
       purchasedLeft: 'restante',
@@ -223,6 +277,332 @@ window.__ModuleLoader__.load({
       cyclesHint: 'Guardado por este plugin. O provedor não tem rota de extrato.',
       cycleClosed: 'fechado',
       balance: 'Comprados restantes',
+      durationDays: '{days}d {hours}h',
+      durationHours: '{hours}h {minutes}m',
+      durationMinutes: '{minutes}m',
+      cycleColumn: 'Ciclo',
+      chooseProvider: 'Escolha um provedor',
+      searchProviders: 'Buscar provedores',
+      noProviders: 'Nenhum provedor encontrado',
+      clearSearch: 'Limpar busca',
+      openSettings: 'Abrir configurações',
+      openSettingsFailed: 'As configurações estão indisponíveis no momento.',
+      settingsTitle: 'Configurações de uso e consumo',
+      settingsIntro: 'Configurações do painel e da leitura do provedor. As mudanças valem ao salvar.',
+      settingsCategories: 'Categorias das configurações',
+      settingsGeneral: 'Geral',
+      settingsRemote: 'Remoto',
+      settingsYamlOnly: 'Contas, dataDir, remote.credential e remote.baseURL são editados só no YAML do bundle e ficam fora deste formulário.',
+      settingTimeZone: 'Fuso horário',
+      settingTimeZoneHint: 'Fuso horário dos blocos de dia, semana e mês, por exemplo America/Sao_Paulo.',
+      settingRefreshSeconds: 'Intervalo de atualização (segundos)',
+      settingRefreshSecondsHint: 'De quanto em quanto tempo o painel recarrega, de 10 a 3600 segundos.',
+      settingRemoteEnabled: 'Ler da API do provedor',
+      settingRemoteEnabledHint: 'Busca a cota e o resumo oficiais no provedor. Desligar deixa só a medição local.',
+      settingRemoteTimeout: 'Tempo limite da requisição (ms)',
+      settingRemoteTimeoutHint: 'Prazo de cada leitura remota, de 1000 a 30000 ms.',
+      settingRemoteCacheSeconds: 'Validade do cache (segundos)',
+      settingRemoteCacheSecondsHint: 'Por quanto tempo uma leitura remota é reaproveitada, de 10 a 600 segundos.',
+      settingRemoteCreditsHistory: 'Guardar histórico de créditos',
+      settingRemoteCreditsHistoryHint: 'Guarda uma entrada por ciclo do provedor em credits.json, porque a API do provedor não tem rota de histórico.',
+      settingRemoteCyclesKept: 'Ciclos guardados por conta',
+      settingRemoteCyclesKeptHint: 'Quantos ciclos passados são guardados por conta, de 1 a 120.',
+      settingsSave: 'Salvar',
+      settingsSaving: 'Salvando…',
+      settingsSaved: 'Salvo',
+      settingsSaveFailed: 'O Host não aceitou a mudança.',
+      settingsRestore: 'Restaurar',
+      settingsLoading: 'Carregando as configurações…',
+      settingsUnavailable: 'As configurações estão indisponíveis: o serviço de configuração não está rodando ou este namespace não é servido.',
+      settingsReadOnly: 'A configuração do Host está como somente leitura.',
+      settingsInvalid: 'Confira os valores: os números precisam ficar dentro das faixas e o fuso horário não pode ficar vazio.',
+      settingsDirty: 'Mudanças não salvas',
+    };
+
+    const es = {
+      panel: 'Consumo',
+      title: 'Uso y gasto',
+      subtitle: 'Tokens medidos por el harness, cuota del proveedor cuando el proveedor la expone.',
+      refresh: 'Actualizar',
+      updated: 'actualizado hace {value}',
+      loading: 'Cargando el consumo',
+      indexing: 'indexando {done} de {total} sesiones',
+      plan: 'Plan',
+      cycle: 'ciclo {start} a {end}',
+      fiveHour: 'Ventana de 5 h',
+      weekly: 'Semana',
+      monthly: 'Ciclo',
+      of: 'de',
+      resetsIn: 'se reinicia en {value}',
+      resetsSoon: 'esperando la próxima petición',
+      noCap: 'sin límite configurado',
+      provider: 'Proveedor',
+      estimate: 'estimación',
+      stale: 'proveedor (desactualizado)',
+      local: 'solo local',
+      today: 'Hoy',
+      last7: 'Últimos 7 días',
+      all: 'Todo',
+      requests: 'peticiones',
+      tokens: 'tokens',
+      input: 'Entrada',
+      output: 'Salida',
+      cache: 'Lectura de caché',
+      cost: 'Coste',
+      calls: 'Llamadas',
+      share: 'Porcentaje',
+      model: 'Modelo',
+      period: 'Periodo',
+      daySeries: 'Últimos 30 días',
+      daySeriesHint: 'Estimación local por día. Los medidores de arriba son las cifras del proveedor.',
+      noUsage: 'Todavía no hay uso registrado. Usa un modelo y vuelve.',
+      noModels: 'Sin uso en este periodo.',
+      errorTitle: 'No se pudo leer el consumo',
+      errorRetry: 'Reintentar',
+      errorHttp: 'HTTP {status}',
+      unreachable: 'El Host no respondió.',
+      reconciliation: 'Hoy: proveedor {provider}, estimación local {local}',
+      unpriced: 'Sin precio',
+      footerProvider:
+        'La cuota y el gasto vienen de la API de la cuenta que usa el propio CLI del proveedor. El desglose por modelo es una estimación local a partir de los tokens exactos.',
+      footerLocal:
+        'La lectura del proveedor está desactivada o no está disponible. Todo lo de abajo es una estimación local a partir de los tokens exactos.',
+      footerAlpha:
+        'La ruta de cuota del proveedor es interna de su CLI y puede cambiar sin aviso.',
+      privacy: 'Solo cifras agregadas. Ningún prompt, título o ruta de archivo sale del Host.',
+      statusOk: 'datos del proveedor',
+      statusStale: 'datos del proveedor desactualizados',
+      statusError: 'estimación local',
+      statusDisabled: 'solo local',
+      scanning: 'Leyendo los registros de sesión',
+      errors: '{value} sesiones no se pudieron leer',
+      credits: 'Crédito restante',
+      purchased: 'Comprados',
+      purchasedLabel: 'comprado',
+      free: 'gratuito',
+      unknownModel: 'modelo sin precio',
+      daySelected: 'Día seleccionado',
+      dayClear: 'Ver el periodo',
+      dayShare: '{value} de la serie',
+      dayPosition: 'día {index} de {total}',
+      dayModels: '{value} de {total} modelos',
+      callsCount: '{value} llamadas',
+      dayMostExpensive: 'Modelo más caro',
+      dayNoModels: 'Sin uso en este día.',
+      dayAria: '{date}, {value}',
+      dayTableHint: 'Modelos usados solo este día',
+      noteRemoteError: 'La lectura oficial no está disponible: la cuota mostrada es el último valor conocido o la estimación local.',
+      noteRemoteStale: 'La lectura oficial falló; las cifras de cuota pueden estar desactualizadas.',
+      noteRemoteDisabled: 'La lectura oficial está desactivada en la configuración; solo está disponible la medición local.',
+      noteUnpriced: 'Sin precio en el perfil: {models}. Los tokens cuentan, el coste no.',
+      noteScanError: 'El escaneo de registros falló; el desglose por modelo puede estar incompleto.',
+      noteScanErrors: '{value} sesiones no se pudieron leer.',
+      notePurchasedFromSummary: 'El crédito comprado pagó parte de este ciclo. El proveedor no tiene lista de compras, así que esto es el gasto, no las recargas.',
+      notePurchasedFromBalance: 'Solo está disponible el saldo comprado; el proveedor no dijo cuánto usó el ciclo de él.',
+      purchasedHint: 'Crédito comprado bajo demanda, separado del cupo del plan.',
+      purchasedTitle: 'Crédito comprado',
+      purchasedLeft: 'restante',
+      purchasedRemaining: 'Saldo',
+      purchasedSpent: 'Usado en el ciclo',
+      purchasedNone: 'Sin uso en este ciclo',
+      purchasedShare: '{value} del gasto del ciclo',
+      moatSaved: 'ahorro estimado frente al precio de lista',
+      moatApplied: 'aplicado',
+      moatEstimate: 'estimación',
+      moatEstimateHint: 'Estimación local: las mismas llamadas con ambas tarifas publicadas. El proveedor no tiene ruta para lo que ahorró la membresía.',
+      moatAppliedHint: 'El gasto del plan coincide con el precio de miembro, así que la facturación usa esa tarifa.',
+      moatCalls: '{value} llamadas',
+      moatNoCalls: 'ningún modelo de la membresía en este ciclo',
+      moatListPrice: 'Con el precio de lista',
+      moatMemberPrice: 'Con el precio de miembro',
+      moatSubscription: 'Suscripción de {value} al mes',
+      cycles: 'Ciclos',
+      cyclesHint: 'Guardado por este plugin. El proveedor no tiene ruta de estado de cuenta.',
+      cycleClosed: 'cerrado',
+      balance: 'Restante comprado',
+      durationDays: '{days} d {hours} h',
+      durationHours: '{hours} h {minutes} min',
+      durationMinutes: '{minutes} min',
+      cycleColumn: 'Ciclo',
+      chooseProvider: 'Elegir un proveedor',
+      searchProviders: 'Buscar proveedores',
+      noProviders: 'No se encontraron proveedores',
+      clearSearch: 'Borrar búsqueda',
+      openSettings: 'Abrir ajustes',
+      openSettingsFailed: 'Los ajustes no están disponibles en este momento.',
+      settingsTitle: 'Ajustes de uso y gasto',
+      settingsIntro: 'Ajustes del panel y de la lectura del proveedor. Los cambios se aplican al guardar.',
+      settingsCategories: 'Categorías de ajustes',
+      settingsGeneral: 'General',
+      settingsRemote: 'Remoto',
+      settingsYamlOnly: 'Las cuentas, dataDir, remote.credential y remote.baseURL se editan solo en el YAML del bundle y quedan fuera de este formulario.',
+      settingTimeZone: 'Zona horaria',
+      settingTimeZoneHint: 'Zona horaria para los bloques de día, semana y mes, por ejemplo America/Sao_Paulo.',
+      settingRefreshSeconds: 'Intervalo de actualización (segundos)',
+      settingRefreshSecondsHint: 'Cada cuánto recarga el panel, de 10 a 3600 segundos.',
+      settingRemoteEnabled: 'Leer de la API del proveedor',
+      settingRemoteEnabledHint: 'Obtiene la cuota y el resumen oficiales del proveedor. Desactivarlo deja solo la medición local.',
+      settingRemoteTimeout: 'Tiempo de espera de la petición (ms)',
+      settingRemoteTimeoutHint: 'Límite de cada lectura remota, de 1000 a 30000 ms.',
+      settingRemoteCacheSeconds: 'Duración de la caché (segundos)',
+      settingRemoteCacheSecondsHint: 'Cuánto tiempo se reutiliza una lectura remota, de 10 a 600 segundos.',
+      settingRemoteCreditsHistory: 'Guardar historial de créditos',
+      settingRemoteCreditsHistoryHint: 'Guarda una entrada por ciclo del proveedor en credits.json, porque la API del proveedor no tiene ruta de historial.',
+      settingRemoteCyclesKept: 'Ciclos guardados por cuenta',
+      settingRemoteCyclesKeptHint: 'Cuántos ciclos pasados se guardan por cuenta, de 1 a 120.',
+      settingsSave: 'Guardar',
+      settingsSaving: 'Guardando…',
+      settingsSaved: 'Guardado',
+      settingsSaveFailed: 'El Host no aceptó el cambio.',
+      settingsRestore: 'Restaurar',
+      settingsLoading: 'Cargando los ajustes…',
+      settingsUnavailable: 'Los ajustes no están disponibles: el servicio de configuración no está funcionando o este namespace no se sirve.',
+      settingsReadOnly: 'La configuración del Host es de solo lectura.',
+      settingsInvalid: 'Revisa los valores: los números deben quedar dentro de sus rangos y la zona horaria no puede estar vacía.',
+      settingsDirty: 'Cambios sin guardar',
+    };
+
+    const zh = {
+      panel: '用量',
+      title: '用量与花费',
+      subtitle: '由 harness 精确测量的词元数，以及提供商公开时的配额。',
+      refresh: '刷新',
+      updated: '{value}前更新',
+      loading: '正在加载用量',
+      indexing: '正在索引第 {done}/{total} 个会话',
+      plan: '套餐',
+      cycle: '周期 {start} 至 {end}',
+      fiveHour: '5 小时窗口',
+      weekly: '周',
+      monthly: '周期',
+      of: '/',
+      resetsIn: '{value}后重置',
+      resetsSoon: '等待下一次请求',
+      noCap: '未配置上限',
+      provider: '提供商',
+      estimate: '估算',
+      stale: '提供商数据（已过期）',
+      local: '仅本地',
+      today: '今天',
+      last7: '最近 7 天',
+      all: '全部时间',
+      requests: '请求',
+      tokens: '词元',
+      input: '输入',
+      output: '输出',
+      cache: '缓存读取',
+      cost: '费用',
+      calls: '调用',
+      share: '占比',
+      model: '模型',
+      period: '周期',
+      daySeries: '最近 30 天',
+      daySeriesHint: '每日本地估算。上方仪表为提供商数据。',
+      noUsage: '尚无用量记录。使用模型后再回来查看。',
+      noModels: '此周期内没有用量。',
+      errorTitle: '无法读取用量',
+      errorRetry: '重试',
+      errorHttp: 'HTTP {status}',
+      unreachable: 'Host 未响应。',
+      reconciliation: '今天：提供商 {provider}，本地估算 {local}',
+      unpriced: '无价格',
+      footerProvider:
+        '配额与花费来自提供商 CLI 自身调用的账户 API。按模型的分项是根据精确词元数得出的本地估算。',
+      footerLocal:
+        '提供商读取已关闭或不可用。以下全部为根据精确词元数得出的本地估算。',
+      footerAlpha:
+        '提供商配额接口属于其 CLI 内部，可能随时变更。',
+      privacy: '只包含汇总数字。任何提示词、标题或文件路径都不会离开 Host。',
+      statusOk: '提供商数据',
+      statusStale: '提供商数据已过期',
+      statusError: '本地估算',
+      statusDisabled: '仅本地',
+      scanning: '正在读取会话日志',
+      errors: '{value} 个会话无法读取',
+      credits: '剩余额度',
+      purchased: '已购额度',
+      purchasedLabel: '已购',
+      free: '免费',
+      unknownModel: '无价格模型',
+      daySelected: '已选日期',
+      dayClear: '显示周期',
+      dayShare: '占序列的 {value}',
+      dayPosition: '第 {index} 天，共 {total} 天',
+      dayModels: '{value}/{total} 个模型',
+      callsCount: '{value} 次调用',
+      dayMostExpensive: '费用最高的模型',
+      dayNoModels: '这一天没有用量。',
+      dayAria: '{date}，{value}',
+      dayTableHint: '仅在这一天使用的模型',
+      noteRemoteError: '官方读取不可用：显示的配额为最后一次已知值或本地估算。',
+      noteRemoteStale: '官方读取失败；配额数字可能已过期。',
+      noteRemoteDisabled: '配置中已关闭官方读取；仅有本地测量可用。',
+      noteUnpriced: '配置中没有价格：{models}。词元计入，费用不计入。',
+      noteScanError: '日志扫描失败；按模型的分项可能不完整。',
+      noteScanErrors: '{value} 个会话无法读取。',
+      notePurchasedFromSummary: '已购额度支付了本周期的一部分。提供商没有购买记录接口，所以这里显示的是花费，而不是充值记录。',
+      notePurchasedFromBalance: '只有已购余额可用；提供商没有说明本周期用了多少。',
+      purchasedHint: '按需购买的额度，独立于套餐额度池。',
+      purchasedTitle: '已购额度',
+      purchasedLeft: '剩余',
+      purchasedRemaining: '余额',
+      purchasedSpent: '本周期已用',
+      purchasedNone: '本周期未使用',
+      purchasedShare: '占周期花费的 {value}',
+      moatSaved: '相较标价的估算节省',
+      moatApplied: '已生效',
+      moatEstimate: '估算',
+      moatEstimateHint: '本地估算：同样的调用分别按两种公开费率计算。提供商没有接口说明会员节省了多少。',
+      moatAppliedHint: '套餐花费与会员价一致，因此正在按会员价计费。',
+      moatCalls: '{value} 次调用',
+      moatNoCalls: '本周期没有会员模型',
+      moatListPrice: '按标价',
+      moatMemberPrice: '按会员价',
+      moatSubscription: '订阅每月 {value}',
+      cycles: '历史周期',
+      cyclesHint: '由本插件保存。提供商没有对账单接口。',
+      cycleClosed: '已结束',
+      balance: '剩余已购',
+      durationDays: '{days}天 {hours}小时',
+      durationHours: '{hours}小时 {minutes}分',
+      durationMinutes: '{minutes}分钟',
+      cycleColumn: '周期',
+      chooseProvider: '选择提供商',
+      searchProviders: '搜索提供商',
+      noProviders: '没有匹配的提供商',
+      clearSearch: '清除搜索',
+      openSettings: '打开设置',
+      openSettingsFailed: '设置暂时不可用。',
+      settingsTitle: '用量设置',
+      settingsIntro: '面板与提供商读取的设置。保存后生效。',
+      settingsCategories: '设置分类',
+      settingsGeneral: '常规',
+      settingsRemote: '远程',
+      settingsYamlOnly: '账户、dataDir、remote.credential 和 remote.baseURL 只能在 bundle 的 YAML 中编辑，不在此表单中。',
+      settingTimeZone: '时区',
+      settingTimeZoneHint: '用于按日、周、月分组的时区，例如 America/Sao_Paulo。',
+      settingRefreshSeconds: '刷新间隔（秒）',
+      settingRefreshSecondsHint: '面板重新加载的频率，10 到 3600 秒。',
+      settingRemoteEnabled: '从提供商 API 读取',
+      settingRemoteEnabledHint: '从提供商获取官方配额与汇总。关闭后仅保留本地测量。',
+      settingRemoteTimeout: '请求超时（毫秒）',
+      settingRemoteTimeoutHint: '每次远程读取的时限，1000 到 30000 毫秒。',
+      settingRemoteCacheSeconds: '缓存时长（秒）',
+      settingRemoteCacheSecondsHint: '远程读取结果可复用的时长，10 到 600 秒。',
+      settingRemoteCreditsHistory: '保留额度历史',
+      settingRemoteCreditsHistoryHint: '在 credits.json 中每个提供商周期保存一条记录，因为提供商 API 没有历史接口。',
+      settingRemoteCyclesKept: '每个账户保留的周期数',
+      settingRemoteCyclesKeptHint: '每个账户保存多少个历史周期，1 到 120。',
+      settingsSave: '保存',
+      settingsSaving: '正在保存…',
+      settingsSaved: '已保存',
+      settingsSaveFailed: 'Host 未接受此更改。',
+      settingsRestore: '恢复',
+      settingsLoading: '正在加载设置…',
+      settingsUnavailable: '设置不可用：配置服务未运行，或此命名空间未被提供。',
+      settingsReadOnly: 'Host 配置为只读。',
+      settingsInvalid: '请检查数值：数字必须在范围内，时区不能为空。',
+      settingsDirty: '有未保存的更改',
     };
 
     const styles = {
@@ -277,38 +657,19 @@ window.__ModuleLoader__.load({
       sectionHead: { display: 'flex', alignItems: 'baseline', gap: 10 },
       sectionTitle: { margin: 0, fontSize: 14, fontWeight: 600 },
       sectionHint: { fontSize: 11.5, color: 'var(--dsw-alias-label-secondary)' },
-      tabs: { display: 'flex', gap: 4, marginLeft: 'auto', flexWrap: 'wrap' },
-      tab: {
-        font: 'inherit',
-        fontSize: 12,
-        lineHeight: '26px',
-        padding: '0 10px',
-        borderRadius: 7,
-        borderWidth: 1,
-        borderStyle: 'solid',
-        borderColor: 'transparent',
-        background: 'transparent',
-        color: 'var(--dsw-alias-label-secondary)',
-        cursor: 'pointer',
-      },
-      tabActive: {
-        color: 'var(--dsw-alias-label-primary)',
-        background: 'var(--dsw-alias-bg-layer-2)',
-        // `border` from `tab` is a shorthand, so the active state overrides the
-        // color only; mixing the two would warn on every rerender.
-        borderColor: 'var(--dsw-alias-border-l1)',
-      },
-      button: {
-        font: 'inherit',
-        fontSize: 12.5,
-        lineHeight: '28px',
-        padding: '0 12px',
-        borderRadius: 8,
-        border: '1px solid var(--dsw-alias-border-l2)',
-        background: 'transparent',
-        color: 'var(--dsw-alias-label-primary)',
-        cursor: 'pointer',
-      },
+      settingsRoot: { display: 'grid', gap: 14, padding: '4px 0 24px', maxWidth: 760 },
+      settingsHeader: { display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' },
+      settingsTitle: { margin: 0, fontSize: 15, lineHeight: 1.3, fontWeight: 600 },
+      settingsIntro: { margin: '4px 0 0', fontSize: 12.5, lineHeight: 1.55, color: 'var(--dsw-alias-label-secondary)', maxWidth: '78ch' },
+      settingsActions: { display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
+      settingsStatus: { fontSize: 12, color: 'var(--dsw-alias-label-secondary)' },
+      settingsError: { margin: 0, fontSize: 12.5, lineHeight: 1.5, color: 'var(--dsw-alias-state-error-primary)' },
+      settingsPanel: { display: 'grid', gap: 14, paddingTop: 4 },
+      settingsField: { display: 'grid', gap: 4 },
+      settingsLabel: { fontSize: 12.5, color: 'var(--dsw-alias-label-secondary)' },
+      settingsHint: { margin: 0, fontSize: 11.5, lineHeight: 1.5, color: 'var(--dsw-alias-label-secondary)' },
+      settingsNote: { margin: 0, fontSize: 11.5, lineHeight: 1.6, color: 'var(--dsw-alias-label-secondary)' },
+      settingsFooter: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap', paddingTop: 12, borderTop: '1px solid var(--dsw-alias-border-l1)' },
       pill: {
         display: 'inline-flex',
         alignItems: 'center',
@@ -429,38 +790,8 @@ window.__ModuleLoader__.load({
       return matches;
     }
 
-    /**
-     * The two languages this panel ships, in the order the selector shows them.
-     *
-     * The panel follows the Host locale until someone picks one here; that
-     * choice is remembered for the next visit.
-     */
-    const LANGUAGES = [
-      { id: 'pt-BR', label: 'Português (BR)' },
-      { id: 'en', label: 'English' },
-    ];
-    const LANGUAGE_KEY = 'token-usage:language';
     /** The provider the panel was last showing; empty means "first account". */
     const ACCOUNT_KEY = 'token-usage:account';
-
-    /** @returns {string|null} */
-    function readSavedLanguage() {
-      try {
-        const value = window.localStorage.getItem(LANGUAGE_KEY);
-        return LANGUAGES.some((language) => language.id === value) ? value : null;
-      } catch {
-        return null;
-      }
-    }
-
-    /** @param {string} id */
-    function saveLanguage(id) {
-      try {
-        window.localStorage.setItem(LANGUAGE_KEY, id);
-      } catch {
-        /* a private window can refuse storage; the panel still works this session */
-      }
-    }
 
     /** @returns {string|null} */
     function readSavedAccount() {
@@ -481,214 +812,591 @@ window.__ModuleLoader__.load({
       }
     }
 
-    /** The globe the language trigger shows. */
-    function LanguageIcon() {
-      return h(
-        'svg',
-        { width: 14, height: 14, viewBox: '0 0 24 24', fill: 'none', 'aria-hidden': true, style: { display: 'block', opacity: 0.8 } },
-        h('circle', { cx: 12, cy: 12, r: 9, stroke: 'currentColor', strokeWidth: 1.6 }),
-        h('path', {
-          d: 'M3 12h18M12 3c2.4 2.7 2.4 15.3 0 18M12 3c-2.4 2.7-2.4 15.3 0 18',
-          stroke: 'currentColor',
-          strokeWidth: 1.6,
-        }),
+    /**
+     * Open the bundle settings page through the plugin manager and scroll the
+     * marked settings root into view. Adapted from the dsh-plugin-standards
+     * open-plugin-settings asset for this lazy-CJS factory.
+     *
+     * @param {object} ctx
+     * @param {string} packageName
+     * @param {object} [options]
+     * @returns {boolean}
+     */
+    function openPluginSettings(ctx, packageName, options) {
+      try {
+        const navigation = ctx && typeof ctx.get === 'function' ? ctx.get('pluginNavigation') : undefined;
+        if (navigation === undefined || navigation === null || typeof navigation.openBundle !== 'function') return false;
+        const result = navigation.openBundle(packageName);
+        if (result === false) return false;
+        const documentRef = (options && options.document) ?? (typeof document === 'undefined' ? undefined : document);
+        const timeoutMs = options && Number.isFinite(options.timeoutMs) ? options.timeoutMs : 3000;
+        scrollToSettings(documentRef, timeoutMs);
+        return true;
+      } catch {
+        return false;
+      }
+    }
+
+    /** @param {Document|undefined} documentRef @param {number} timeoutMs */
+    function scrollToSettings(documentRef, timeoutMs) {
+      if (documentRef === undefined || documentRef === null) return;
+      const started = Date.now();
+      const step = () => {
+        const element = documentRef.querySelector('[data-plugin-settings]');
+        if (element !== null) {
+          element.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          return;
+        }
+        if (Date.now() - started < timeoutMs) setTimeout(step, 150);
+      };
+      setTimeout(step, 200);
+    }
+
+    /** @param {object} ctx @returns {object|undefined} */
+    function resolveConfigForm(ctx) {
+      try {
+        const service = ctx && typeof ctx.get === 'function' ? ctx.get('configForms') : undefined;
+        return service && typeof service.get === 'function' ? service.get(CONFIG_NAMESPACE) : undefined;
+      } catch {
+        return undefined;
+      }
+    }
+
+    /** @param {object} ctx @returns {string} */
+    function activeLocaleOf(ctx) {
+      try {
+        const active = ctx?.locale?.getLocale?.()?.active;
+        return typeof active === 'string' && active.length > 0 ? active : 'en';
+      } catch {
+        return 'en';
+      }
+    }
+
+    /** @param {unknown} value @returns {string} */
+    function normalizeSearch(value) {
+      return String(value ?? '')
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLocaleLowerCase();
+    }
+
+    /** @param {Array<{label:string}>} options @param {string} query */
+    function filterOptions(options, query) {
+      const needle = normalizeSearch(query);
+      if (needle === '') return options;
+      return options.filter((option) => normalizeSearch(option.label).includes(needle));
+    }
+
+    const searchSelectFieldStyle = { display: 'flex', flexDirection: 'column', gap: 4 };
+    const searchSelectLabelStyle = { fontSize: 12.5, color: 'var(--dsw-alias-label-secondary)' };
+    const searchSelectTriggerStyle = {
+      minWidth: 140,
+      width: '100%',
+      minHeight: 32,
+      padding: '6px 10px',
+      justifyContent: 'flex-start',
+      textAlign: 'left',
+      color: 'var(--dsw-alias-label-primary)',
+      background: 'var(--dsw-alias-bg-layer-1)',
+      border: '1px solid var(--dsw-alias-border-l4)',
+      borderRadius: 'var(--dsw-radius-md)',
+      cursor: 'pointer',
+    };
+
+    /**
+     * Searchable single select adapted from the dsh-plugin-standards
+     * assets/searchable-select.js for this lazy-CJS factory. The Menu atom owns
+     * the anchored list, search field, keyboard walk and focus return.
+     */
+    function createSearchableSelect({ React, Menu, Button }) {
+      const h = React.createElement;
+
+      function SearchableSelect({
+        label,
+        value,
+        options,
+        onChange,
+        placeholder,
+        searchLabel,
+        emptyMessage,
+        clearLabel,
+        disabled = false,
+        portal = false,
+      }) {
+        const [open, setOpen] = React.useState(false);
+        const [query, setQuery] = React.useState('');
+        const selected = options.find((option) => option.value === value);
+        const visible = filterOptions(options, query);
+        const items = visible.map((option) => ({
+          id: String(option.value),
+          label: option.label,
+          disabled: option.disabled === true,
+        }));
+
+        function close() {
+          setOpen(false);
+          setQuery('');
+        }
+
+        const anchor = h(
+          Button,
+          {
+            variant: 'outline',
+            size: 'sm',
+            'aria-label': label,
+            'aria-haspopup': 'menu',
+            'aria-expanded': open,
+            disabled,
+            onClick: () => {
+              if (open) close();
+              else {
+                setQuery('');
+                setOpen(true);
+              }
+            },
+            style: searchSelectTriggerStyle,
+          },
+          selected === undefined ? placeholder : selected.label,
+        );
+
+        return h(
+          'div',
+          { style: searchSelectFieldStyle, 'data-searchable-select': true },
+          h('span', { style: searchSelectLabelStyle }, label),
+          h(Menu, {
+            open,
+            anchor,
+            items,
+            selectedId: selected === undefined ? undefined : String(selected.value),
+            onSelect: (id) => {
+              const next = options.find((option) => String(option.value) === id);
+              if (next !== undefined) onChange(next.value);
+              close();
+            },
+            onClose: close,
+            search: {
+              label: searchLabel,
+              value: query,
+              onChange: setQuery,
+              clearLabel,
+              emptyMessage,
+            },
+            maxVisibleRows: 10,
+            portal,
+            align: 'start',
+            side: 'bottom',
+          }),
+        );
+      }
+
+      return SearchableSelect;
+    }
+
+    const SearchableSelect = createSearchableSelect({ React, Menu, Button });
+
+    const SETTINGS_TABS = [
+      { value: 'general', id: 'token-usage-settings-tab-general', panelId: 'token-usage-settings-panel-general' },
+      { value: 'remote', id: 'token-usage-settings-tab-remote', panelId: 'token-usage-settings-panel-remote' },
+    ];
+
+    /** @param {unknown} value */
+    function settingsDraftFromValue(value) {
+      const section = value !== null && typeof value === 'object' ? value : {};
+      const remote = section.remote !== null && typeof section.remote === 'object' ? section.remote : {};
+      return {
+        timeZone: typeof section.timeZone === 'string' ? section.timeZone : '',
+        refreshSeconds: typeof section.refreshSeconds === 'number' ? String(section.refreshSeconds) : '',
+        remoteEnabled: remote.enabled !== false,
+        remoteTimeoutMs: typeof remote.timeoutMs === 'number' ? String(remote.timeoutMs) : '',
+        remoteCacheSeconds: typeof remote.cacheSeconds === 'number' ? String(remote.cacheSeconds) : '',
+        remoteCreditsHistory: remote.creditsHistory !== false,
+        remoteCyclesKept: typeof remote.cyclesKept === 'number' ? String(remote.cyclesKept) : '',
+      };
+    }
+
+    /** @param {string} text @param {number} min @param {number} max @returns {number|undefined} */
+    function parseSettingNumber(text, min, max) {
+      const trimmed = String(text ?? '').trim();
+      if (trimmed === '') return undefined;
+      const parsed = Number(trimmed);
+      if (!Number.isFinite(parsed) || parsed < min || parsed > max) return undefined;
+      return parsed;
+    }
+
+    /** @param {object} draft */
+    function settingsDraftValid(draft) {
+      return (
+        draft.timeZone.trim().length > 0 &&
+        parseSettingNumber(draft.refreshSeconds, 10, 3600) !== undefined &&
+        parseSettingNumber(draft.remoteTimeoutMs, 1000, 30000) !== undefined &&
+        parseSettingNumber(draft.remoteCacheSeconds, 10, 600) !== undefined &&
+        parseSettingNumber(draft.remoteCyclesKept, 1, 120) !== undefined
       );
     }
 
-    /** The server the provider trigger shows. */
-    function ProviderIcon() {
-      return h(
-        'svg',
-        { width: 14, height: 14, viewBox: '0 0 24 24', fill: 'none', 'aria-hidden': true, style: { display: 'block', opacity: 0.8 } },
-        h('rect', { x: 3, y: 4, width: 18, height: 7, rx: 1.6, stroke: 'currentColor', strokeWidth: 1.6 }),
-        h('rect', { x: 3, y: 13, width: 18, height: 7, rx: 1.6, stroke: 'currentColor', strokeWidth: 1.6 }),
-        h('path', { d: 'M7 7.5h.01M7 16.5h.01', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round' }),
+    /** @param {object} a @param {object} b */
+    function settingsDraftEqual(a, b) {
+      return (
+        a.timeZone === b.timeZone &&
+        a.refreshSeconds === b.refreshSeconds &&
+        a.remoteEnabled === b.remoteEnabled &&
+        a.remoteTimeoutMs === b.remoteTimeoutMs &&
+        a.remoteCacheSeconds === b.remoteCacheSeconds &&
+        a.remoteCreditsHistory === b.remoteCreditsHistory &&
+        a.remoteCyclesKept === b.remoteCyclesKept
       );
+    }
+
+    /** @param {object} draft @param {object} current */
+    function buildSettingsOps(draft, current) {
+      const section = current !== null && typeof current === 'object' ? current : {};
+      const remote = section.remote !== null && typeof section.remote === 'object' ? section.remote : {};
+      const ops = [];
+      const timeZone = draft.timeZone.trim();
+      if (timeZone !== (typeof section.timeZone === 'string' ? section.timeZone : '')) {
+        ops.push({ op: 'set', path: ['timeZone'], value: timeZone });
+      }
+      const refreshSeconds = parseSettingNumber(draft.refreshSeconds, 10, 3600);
+      if (refreshSeconds !== undefined && refreshSeconds !== section.refreshSeconds) {
+        ops.push({ op: 'set', path: ['refreshSeconds'], value: refreshSeconds });
+      }
+      if (draft.remoteEnabled !== (remote.enabled !== false)) {
+        ops.push({ op: 'set', path: ['remote', 'enabled'], value: draft.remoteEnabled });
+      }
+      const timeoutMs = parseSettingNumber(draft.remoteTimeoutMs, 1000, 30000);
+      if (timeoutMs !== undefined && timeoutMs !== (remote.timeoutMs !== undefined ? remote.timeoutMs : 8000)) {
+        ops.push({ op: 'set', path: ['remote', 'timeoutMs'], value: timeoutMs });
+      }
+      const cacheSeconds = parseSettingNumber(draft.remoteCacheSeconds, 10, 600);
+      if (cacheSeconds !== undefined && cacheSeconds !== (remote.cacheSeconds !== undefined ? remote.cacheSeconds : 60)) {
+        ops.push({ op: 'set', path: ['remote', 'cacheSeconds'], value: cacheSeconds });
+      }
+      if (draft.remoteCreditsHistory !== (remote.creditsHistory !== false)) {
+        ops.push({ op: 'set', path: ['remote', 'creditsHistory'], value: draft.remoteCreditsHistory });
+      }
+      const cyclesKept = parseSettingNumber(draft.remoteCyclesKept, 1, 120);
+      if (cyclesKept !== undefined && cyclesKept !== (remote.cyclesKept !== undefined ? remote.cyclesKept : 24)) {
+        ops.push({ op: 'set', path: ['remote', 'cyclesKept'], value: cyclesKept });
+      }
+      return ops;
     }
 
     /**
-     * Generic picker.
-     *
-     * A plain button that opens a small list, so it needs no stylesheet and no
-     * Harness primitive: the panel renders inside the shell with inline styles
-     * only. The options are real buttons, so Tab, Enter and Space select one;
-     * arrow keys move inside the list and Escape closes it, returning focus to
-     * the trigger.
-     *
-     * @param {object} props value, options, onChange, label, icon, optionLabel.
+     * Bundle settings page: General and Remote tabs, staged edits with an
+     * explicit Save and Restore. The account list, dataDir, remote.credential
+     * and remote.baseURL stay YAML-only and are never written from here.
      */
-    function Picker(props) {
-      const { value, options, onChange, label, icon } = props;
-      const [open, setOpen] = React.useState(false);
-      const box = React.useRef(null);
-      const trigger = React.useRef(null);
-      const active = options.find((option) => option.id === value) ?? options[0];
-
-      const close = React.useCallback((focusTrigger) => {
-        setOpen(false);
-        if (focusTrigger) trigger.current?.focus?.();
-      }, []);
+    function PluginSettings(props) {
+      const t = typeof props.t === 'function' ? props.t : (key) => key;
+      const getConfigForm =
+        typeof props.getConfigForm === 'function'
+          ? props.getConfigForm
+          : props.ctx && typeof props.ctx.get === 'function'
+            ? () => resolveConfigForm(props.ctx)
+            : () => undefined;
+      const rawForm = getConfigForm();
+      const form =
+        rawForm && typeof rawForm.getSnapshot === 'function' && typeof rawForm.mutate === 'function'
+          ? rawForm
+          : null;
+      const initialSnapshot = form !== null ? form.getSnapshot() : null;
+      const [snapshot, setSnapshot] = React.useState(initialSnapshot);
+      const [tab, setTab] = React.useState('general');
+      const [draft, setDraft] = React.useState(() =>
+        initialSnapshot !== null && initialSnapshot.status === 'ready' ? settingsDraftFromValue(initialSnapshot.value) : null,
+      );
+      const [baselineRevision, setBaselineRevision] = React.useState(() =>
+        initialSnapshot !== null ? initialSnapshot.revision : undefined,
+      );
+      const [saving, setSaving] = React.useState(false);
+      const [message, setMessage] = React.useState(null);
 
       React.useEffect(() => {
-        if (!open) return undefined;
-        const onPointer = (event) => {
-          if (box.current !== null && !box.current.contains(event.target)) close(false);
+        if (form === null || typeof form.subscribe !== 'function') return undefined;
+        const sync = () => {
+          const next = form.getSnapshot();
+          setSnapshot(next);
+          if (next.status === 'ready' && next.value !== undefined) {
+            setDraft((current) => (current === null ? settingsDraftFromValue(next.value) : current));
+            setBaselineRevision((current) => (current === undefined ? next.revision : current));
+          }
         };
-        const onKey = (event) => {
-          if (event.key === 'Escape') close(true);
-        };
-        document.addEventListener('mousedown', onPointer);
-        document.addEventListener('keydown', onKey);
-        return () => {
-          document.removeEventListener('mousedown', onPointer);
-          document.removeEventListener('keydown', onKey);
-        };
-      }, [open, close]);
+        sync();
+        return form.subscribe(sync);
+      }, [form]);
 
-      // Move focus into the list when it opens, so a keyboard user lands on an
-      // option instead of tabbing through the header again.
-      React.useEffect(() => {
-        if (!open) return;
-        const found = box.current?.querySelectorAll?.('button[role="option"]');
-        if (found === undefined || found.length === 0) return;
-        const picked = [...found].find((option) => option.getAttribute?.('aria-selected') === 'true');
-        (picked ?? found[0])?.focus?.();
-      }, [open]);
+      const root = (children) =>
+        h('div', { 'data-plugin-settings': true, style: styles.settingsRoot }, children);
+      const header = (subtitle) =>
+        h(
+          'div',
+          { style: styles.settingsHeader },
+          h(
+            'div',
+            null,
+            h('h2', { style: styles.settingsTitle }, t('settingsTitle')),
+            h('p', { style: styles.settingsIntro }, subtitle),
+          ),
+        );
 
-      const onListKeyDown = (event) => {
-        const found = [...(box.current?.querySelectorAll?.('button[role="option"]') ?? [])];
-        if (found.length === 0) return;
-        const index = found.indexOf(document.activeElement);
-        if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-          event.preventDefault();
-          const step = event.key === 'ArrowDown' ? 1 : -1;
-          found[(index + step + found.length) % found.length]?.focus?.();
-        } else if (event.key === 'Home') {
-          event.preventDefault();
-          found[0]?.focus?.();
-        } else if (event.key === 'End') {
-          event.preventDefault();
-          found[found.length - 1]?.focus?.();
+      if (form === null) {
+        return root([
+          header(t('settingsIntro')),
+          h('p', { role: 'status', style: styles.settingsNote }, t('settingsUnavailable')),
+        ]);
+      }
+      if (snapshot === null || snapshot.status === 'loading') {
+        return root([
+          header(t('settingsIntro')),
+          h('p', { role: 'status', style: styles.settingsNote }, t('settingsLoading')),
+        ]);
+      }
+      if (snapshot.status !== 'ready' || snapshot.value === undefined || draft === null) {
+        return root([
+          header(t('settingsIntro')),
+          h('p', { role: 'status', style: styles.settingsNote }, t('settingsUnavailable')),
+        ]);
+      }
+
+      const seed = settingsDraftFromValue(snapshot.value);
+      const dirty = !settingsDraftEqual(draft, seed);
+      const valid = settingsDraftValid(draft);
+      const writable = snapshot.writable !== false;
+      const disabled = saving || !writable;
+      const activeTab = SETTINGS_TABS.find((item) => item.value === tab) ?? SETTINGS_TABS[0];
+      const tabItems = [
+        { value: 'general', label: t('settingsGeneral'), id: SETTINGS_TABS[0].id, panelId: SETTINGS_TABS[0].panelId },
+        { value: 'remote', label: t('settingsRemote'), id: SETTINGS_TABS[1].id, panelId: SETTINGS_TABS[1].panelId },
+      ];
+
+      const updateDraft = (field, value) => {
+        setMessage(null);
+        setDraft((current) => (current === null ? current : { ...current, [field]: value }));
+      };
+
+      const restore = () => {
+        const current = form.getSnapshot();
+        if (current !== null && current !== undefined && current.status === 'ready') {
+          setSnapshot(current);
+          setDraft(settingsDraftFromValue(current.value));
+          setBaselineRevision(current.revision);
+        }
+        setMessage(null);
+      };
+
+      const save = async () => {
+        if (saving || !writable || !valid || !dirty) return;
+        const current = form.getSnapshot();
+        const section = current !== null && current !== undefined ? current.value : snapshot.value;
+        const ops = buildSettingsOps(draft, section);
+        if (ops.length === 0) return;
+        const expectedRevision = baselineRevision !== undefined ? baselineRevision : current?.revision ?? snapshot.revision;
+        setSaving(true);
+        setMessage(null);
+        try {
+          const accepted = await form.mutate(ops, expectedRevision);
+          if (!accepted) {
+            setMessage('saveFailed');
+            return;
+          }
+          const next = form.getSnapshot();
+          if (next !== null && next !== undefined && next.status === 'ready' && next.value !== undefined) {
+            setSnapshot(next);
+            setDraft(settingsDraftFromValue(next.value));
+            setBaselineRevision(next.revision);
+          }
+          setMessage('saved');
+        } catch {
+          setMessage('saveFailed');
+        } finally {
+          setSaving(false);
         }
       };
 
-      return h(
-        'div',
-        { ref: box, style: { position: 'relative', display: 'inline-flex' } },
+      const textField = (id, label, value, field, hint, type = 'text', min, max, step) =>
         h(
-          'button',
-          {
-            ref: trigger,
-            type: 'button',
-            style: { ...styles.button, display: 'inline-flex', alignItems: 'center', gap: 6 },
-            'aria-label': label,
-            'aria-haspopup': 'listbox',
-            'aria-expanded': open,
-            title: label,
-            onClick: () => setOpen((current) => !current),
-          },
-          icon ?? null,
-          active?.label ?? label,
+          'div',
+          { style: styles.settingsField },
+          h('label', { htmlFor: id, style: styles.settingsLabel }, label),
+          h(Input, {
+            id,
+            type,
+            value,
+            disabled,
+            ...(type === 'number' ? { min, max, step, inputMode: 'numeric' } : {}),
+            onChange: (event) => updateDraft(field, event.target.value),
+          }),
+          h('p', { style: styles.settingsHint }, hint),
+        );
+
+      const switchField = (id, label, checked, field, hint) => {
+        const hintId = `${id}-hint`;
+        return h(
+          'div',
+          { style: styles.settingsField },
+          h('span', { style: styles.settingsLabel }, label),
+          h(Switch, {
+            checked,
+            label,
+            disabled,
+            describedBy: hintId,
+            onChange: (next) => updateDraft(field, next),
+          }),
+          h('p', { id: hintId, style: styles.settingsHint }, hint),
+        );
+      };
+
+      const generalPanel = h(
+        'div',
+        { role: 'tabpanel', id: activeTab.panelId, 'aria-labelledby': activeTab.id, style: styles.settingsPanel },
+        textField(
+          'token-usage-setting-time-zone',
+          t('settingTimeZone'),
+          draft.timeZone,
+          'timeZone',
+          t('settingTimeZoneHint'),
         ),
-        open
-          ? h(
-              'div',
-              {
-                role: 'listbox',
-                'aria-label': label,
-                onKeyDown: onListKeyDown,
-                style: {
-                  position: 'absolute',
-                  top: 'calc(100% + 6px)',
-                  right: 0,
-                  zIndex: 30,
-                  margin: 0,
-                  padding: 4,
-                  minWidth: 170,
-                  maxWidth: 'min(320px, 90vw)',
-                  display: 'grid',
-                  gap: 2,
-                  border: '1px solid var(--dsw-alias-border-l2)',
-                  borderRadius: 8,
-                  background: 'var(--dsw-alias-bg-layer-1)',
-                  boxShadow: '0 8px 24px rgba(0, 0, 0, 0.16)',
-                },
-              },
-              options.map((option) =>
-                h(
-                  'button',
-                  {
-                    key: option.id,
-                    type: 'button',
-                    role: 'option',
-                    'aria-selected': option.id === value,
-                    style: {
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: 8,
-                      width: '100%',
-                      textAlign: 'left',
-                      font: 'inherit',
-                      padding: '6px 10px',
-                      border: 'none',
-                      borderRadius: 6,
-                      cursor: 'pointer',
-                      fontSize: 12.5,
-                      lineHeight: 1.5,
-                      color: 'var(--dsw-alias-label-primary)',
-                      background: option.id === value ? 'var(--dsw-alias-bg-layer-2)' : 'transparent',
-                    },
-                    onClick: () => {
-                      onChange(option.id);
-                      close(true);
-                    },
-                  },
-                  option.dot === undefined
-                    ? null
-                    : h('span', { style: { ...styles.dot, flex: 'none', background: option.dot } }),
-                  h('span', { style: { minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } }, option.label),
-                ),
-              ),
-            )
-          : null,
+        textField(
+          'token-usage-setting-refresh-seconds',
+          t('settingRefreshSeconds'),
+          draft.refreshSeconds,
+          'refreshSeconds',
+          t('settingRefreshSecondsHint'),
+          'number',
+          10,
+          3600,
+          1,
+        ),
       );
+
+      const remotePanel = h(
+        'div',
+        { role: 'tabpanel', id: activeTab.panelId, 'aria-labelledby': activeTab.id, style: styles.settingsPanel },
+        switchField(
+          'token-usage-setting-remote-enabled',
+          t('settingRemoteEnabled'),
+          draft.remoteEnabled,
+          'remoteEnabled',
+          t('settingRemoteEnabledHint'),
+        ),
+        textField(
+          'token-usage-setting-remote-timeout',
+          t('settingRemoteTimeout'),
+          draft.remoteTimeoutMs,
+          'remoteTimeoutMs',
+          t('settingRemoteTimeoutHint'),
+          'number',
+          1000,
+          30000,
+          100,
+        ),
+        textField(
+          'token-usage-setting-remote-cache',
+          t('settingRemoteCacheSeconds'),
+          draft.remoteCacheSeconds,
+          'remoteCacheSeconds',
+          t('settingRemoteCacheSecondsHint'),
+          'number',
+          10,
+          600,
+          1,
+        ),
+        switchField(
+          'token-usage-setting-credits-history',
+          t('settingRemoteCreditsHistory'),
+          draft.remoteCreditsHistory,
+          'remoteCreditsHistory',
+          t('settingRemoteCreditsHistoryHint'),
+        ),
+        textField(
+          'token-usage-setting-cycles-kept',
+          t('settingRemoteCyclesKept'),
+          draft.remoteCyclesKept,
+          'remoteCyclesKept',
+          t('settingRemoteCyclesKeptHint'),
+          'number',
+          1,
+          120,
+          1,
+        ),
+      );
+
+      return root([
+        h(
+          'div',
+          { style: styles.settingsHeader },
+          h(
+            'div',
+            null,
+            h('h2', { style: styles.settingsTitle }, t('settingsTitle')),
+            h('p', { style: styles.settingsIntro }, t('settingsIntro')),
+          ),
+          h(
+            'div',
+            { style: styles.settingsActions },
+            message !== null
+              ? h(
+                  'span',
+                  {
+                    role: 'status',
+                    style: message === 'saveFailed' ? styles.settingsError : styles.settingsStatus,
+                  },
+                  t(message === 'saved' ? 'settingsSaved' : 'settingsSaveFailed'),
+                )
+              : dirty
+                ? h('span', { role: 'status', style: styles.settingsStatus }, t('settingsDirty'))
+                : null,
+            h(
+              Button,
+              {
+                variant: 'outline',
+                size: 'sm',
+                'data-settings-restore': true,
+                disabled: disabled || !dirty,
+                onClick: restore,
+              },
+              t('settingsRestore'),
+            ),
+            h(
+              Button,
+              {
+                variant: 'primary',
+                size: 'sm',
+                'data-settings-save': true,
+                disabled: disabled || !dirty || !valid || saving,
+                onClick: save,
+              },
+              saving ? t('settingsSaving') : t('settingsSave'),
+            ),
+          ),
+        ),
+        !writable ? h('p', { role: 'status', style: styles.settingsNote }, t('settingsReadOnly')) : null,
+        h(SegmentedTabs, {
+          items: tabItems,
+          value: tab,
+          onChange: setTab,
+          label: t('settingsCategories'),
+        }),
+        !valid ? h('p', { role: 'alert', style: styles.settingsError }, t('settingsInvalid')) : null,
+        tab === 'general' ? generalPanel : remotePanel,
+        h('p', { style: styles.settingsNote }, t('settingsYamlOnly')),
+      ]);
     }
 
     function Panel(props) {
-      const hostT = props.t;
-      // The Harness locale decides the first render. A locale such as "en-US"
-      // still means English; anything that is not English falls back to
-      // Portuguese, which is the language this panel shipped in.
-      const [language, setLanguage] = React.useState(() => {
-        const saved = readSavedLanguage();
-        if (saved !== null) return saved;
-        return String(props.locale ?? '').toLowerCase().startsWith('en') ? 'en' : 'pt-BR';
-      });
-      // The dictionary of the chosen language, with the module dictionary as
-      // the fallback for any key not yet translated.
-      const dictionary = language === 'en' ? en : ptBR;
-      const t = React.useCallback(
-        (key, params) => {
-          const template = dictionary[key] ?? hostT(key, params) ?? key;
-          if (params === undefined || typeof template !== 'string') return template;
-          return template.replace(/\{(\w+)\}/g, (match, name) => (name in params ? String(params[name]) : match));
-        },
-        [dictionary, hostT],
-      );
-      const locale = language;
+      const t = typeof props.t === 'function' ? props.t : (key) => key;
+      const getLocale = typeof props.getLocale === 'function' ? props.getLocale : () => 'en';
+      const openSettings = typeof props.openSettings === 'function' ? props.openSettings : () => false;
+      const locale = String(getLocale() ?? 'en');
       const refreshSeconds = Number(props.refreshSeconds) > 0 ? Number(props.refreshSeconds) : 60;
-      const [data, setData] = React.useState(null);
+      const [data, setData] = React.useState(() => (props.initialData !== undefined ? props.initialData : null));
       const [error, setError] = React.useState(null);
-      const [loading, setLoading] = React.useState(true);
+      const [loading, setLoading] = React.useState(() => props.initialData === undefined);
       const [period, setPeriod] = React.useState('cycle');
       const [selectedDay, setSelectedDay] = React.useState(null);
       const [tick, setTick] = React.useState(0);
+      const [settingsUnavailable, setSettingsUnavailable] = React.useState(false);
       const narrow = useMediaQuery('(max-width: 700px)');
-
-      const chooseLanguage = (id) => {
-        setLanguage(id);
-        saveLanguage(id);
-      };
 
       // Which account the page is showing. The saved choice only applies while
       // that account still exists: an adapter removed from the profile must not
@@ -718,13 +1426,16 @@ window.__ModuleLoader__.load({
               headers: { accept: 'application/json' },
               signal,
             });
-            if (!response.ok) throw new Error(`HTTP ${response.status}`);
+            if (!response.ok) {
+              setError({ kind: 'http', status: response.status });
+              return;
+            }
             const payload = await response.json();
             setData(payload);
             setError(null);
           } catch (failure) {
             if (failure?.name === 'AbortError') return;
-            setError(failure?.message ?? String(failure));
+            setError({ kind: 'network' });
           } finally {
             setLoading(false);
           }
@@ -737,15 +1448,15 @@ window.__ModuleLoader__.load({
         load(controller.signal);
         const timer = setInterval(() => load(controller.signal), refreshSeconds * 1000);
         const onVisible = () => {
-          if (document.visibilityState === 'visible') load(controller.signal);
+          if (typeof document !== 'undefined' && document.visibilityState === 'visible') load(controller.signal);
         };
-        document.addEventListener('visibilitychange', onVisible);
+        if (typeof document !== 'undefined') document.addEventListener('visibilitychange', onVisible);
         const clock = setInterval(() => setTick((value) => value + 1), 30_000);
         return () => {
           controller.abort();
           clearInterval(timer);
           clearInterval(clock);
-          document.removeEventListener('visibilitychange', onVisible);
+          if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', onVisible);
         };
       }, [load, refreshSeconds]);
 
@@ -764,14 +1475,6 @@ window.__ModuleLoader__.load({
       // second provider the header must not claim the first one's state.
       const status = account?.remoteStatus ?? (data === null ? 'error' : 'disabled');
 
-      if (data === null) {
-        return h(
-          'section',
-          { style: styles.page, 'aria-label': t('title'), 'data-token-usage-panel': true },
-          h('div', { style: { ...styles.body, display: 'grid', placeItems: 'center' } }, h('p', { style: styles.note }, loading ? t('title') + '…' : t('errorTitle'))),
-        );
-      }
-
       const numberLocale = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 });
       const usd = new Intl.NumberFormat(locale, { style: 'currency', currency: 'USD', maximumFractionDigits: 2 });
       const compact = new Intl.NumberFormat(locale, { notation: 'compact', maximumFractionDigits: 1 });
@@ -781,20 +1484,23 @@ window.__ModuleLoader__.load({
       const exactTokens = (value) => (typeof value === 'number' && Number.isFinite(value) ? numberLocale.format(value) : '—');
       const percent = (value) => `${Math.round((value ?? 0) * 100)}%`;
 
-      const ago = data.remote?.fetchedAt ? Date.now() - data.remote.fetchedAt : null;
+      const ago = data?.remote?.fetchedAt ? Date.now() - data.remote.fetchedAt : null;
       const duration = (ms) => {
-        if (ms === null || ms === undefined || !Number.isFinite(ms) || ms <= 0) return '0m';
+        if (ms === null || ms === undefined || !Number.isFinite(ms) || ms <= 0) {
+          return t('durationMinutes', { minutes: 0 });
+        }
         const minutes = Math.floor(ms / 60_000);
         const days = Math.floor(minutes / 1440);
         const hours = Math.floor((minutes % 1440) / 60);
-        if (days > 0) return `${days}d ${hours}h`;
-        if (hours > 0) return `${hours}h ${minutes % 60}m`;
-        return `${minutes}m`;
+        if (days > 0) return t('durationDays', { days, hours });
+        if (hours > 0) return t('durationHours', { hours, minutes: minutes % 60 });
+        return t('durationMinutes', { minutes });
       };
       const day = (value) => {
         if (typeof value !== 'string' || value.length < 10) return '—';
-        const [year, month, date] = value.slice(0, 10).split('-');
-        return `${date}/${month}`;
+        const parsed = Date.parse(`${value.slice(0, 10)}T12:00:00`);
+        if (!Number.isFinite(parsed)) return '—';
+        return new Intl.DateTimeFormat(locale, { day: '2-digit', month: '2-digit' }).format(parsed);
       };
       // The weekday matters when a single day is opened: "sexta, 05/12".
       const fullDay = (value) => {
@@ -818,27 +1524,6 @@ window.__ModuleLoader__.load({
             : status === 'disabled'
               ? 'var(--dsw-alias-state-idle-primary)'
               : 'var(--dsw-alias-state-error-primary)';
-
-      const periodTabs = ['today', 'last7', 'cycle', 'all'];
-      const periodLabel = (id) => (id === 'today' ? t('today') : id === 'last7' ? t('last7') : id === 'cycle' ? t('monthly') : t('all'));
-      const periods = account?.periods ?? null;
-      const days = account?.days ?? [];
-      // The day picked in the chart wins over the period tabs; picking one again
-      // clears it, and so does the "show period" button.
-      const dayEntry = selectedDay === null ? null : days.find((item) => item.date === selectedDay) ?? null;
-      const models =
-        dayEntry !== null ? (Array.isArray(dayEntry.models) ? dayEntry.models : []) : account?.modelsByPeriod?.[period] ?? [];
-      const tableLabel = dayEntry !== null ? fullDay(dayEntry.date) : t('period');
-      const seriesTotal = days.reduce((sum, item) => sum + (item.usd ?? 0), 0);
-      const maxBar = Math.max(0, ...days.map((item) => item.usd ?? 0));
-      const periodsCards = periods
-        ? [
-            { id: 'today', label: t('today'), value: periods.today },
-            { id: 'last7', label: t('last7'), value: periods.last7 },
-            { id: 'cycle', label: t('monthly'), value: periods.cycle },
-            { id: 'all', label: t('all'), value: periods.all },
-          ]
-        : [];
 
       const titleBlock = h(
         'div',
@@ -869,16 +1554,8 @@ window.__ModuleLoader__.load({
       );
       // One provider means no picker: the header stays exactly as it was.
       const accountOptions = accounts.map((item) => ({
-        id: item.id,
+        value: item.id,
         label: item.displayName ?? item.id,
-        dot:
-          item.remoteStatus === 'ok'
-            ? 'var(--dsw-alias-state-success-primary)'
-            : item.remoteStatus === 'stale'
-              ? 'var(--dsw-alias-state-warn-primary)'
-              : item.remoteStatus === 'error'
-                ? 'var(--dsw-alias-state-error-primary)'
-                : 'var(--dsw-alias-state-idle-primary)',
       }));
       const rightGroup = h(
         'div',
@@ -890,34 +1567,34 @@ window.__ModuleLoader__.load({
               : { flex: '0 1 auto', marginLeft: 'auto', justifyContent: 'flex-end' }),
           },
         },
-        h(
-          'span',
-          { style: { ...styles.pill, color: 'var(--dsw-alias-label-secondary)' }, title: data.remote?.errors ? JSON.stringify(data.remote.errors) : '' },
-          h('span', { style: { ...styles.dot, background: statusDotColor } }),
-          statusLabel,
-        ),
-        h('span', { style: styles.note }, data.remote?.fetchedAt ? t('updated', { value: duration(ago) }) : t('statusDisabled')),
+        data !== null
+          ? h(
+              'span',
+              { style: { ...styles.pill, color: 'var(--dsw-alias-label-secondary)' }, title: data.remote?.errors ? JSON.stringify(data.remote.errors) : '' },
+              h('span', { style: { ...styles.dot, background: statusDotColor } }),
+              statusLabel,
+            )
+          : null,
+        data !== null
+          ? h('span', { style: styles.note }, data.remote?.fetchedAt ? t('updated', { value: duration(ago) }) : t('statusDisabled'))
+          : null,
         accounts.length > 1
-          ? h(Picker, {
+          ? h(SearchableSelect, {
+              label: t('provider'),
               value: account?.id,
               options: accountOptions,
               onChange: chooseAccount,
-              label: t('provider'),
-              icon: h(ProviderIcon, null),
+              placeholder: t('chooseProvider'),
+              searchLabel: t('searchProviders'),
+              emptyMessage: t('noProviders'),
+              clearLabel: t('clearSearch'),
             })
           : null,
-        h(Picker, {
-          value: language,
-          options: LANGUAGES,
-          onChange: chooseLanguage,
-          label: t('language'),
-          icon: h(LanguageIcon, null),
-        }),
         h(
-          'button',
+          Button,
           {
-            type: 'button',
-            style: styles.button,
+            variant: 'outline',
+            size: 'sm',
             'data-refresh': true,
             onClick: () => {
               setLoading(true);
@@ -926,30 +1603,104 @@ window.__ModuleLoader__.load({
           },
           t('refresh'),
         ),
+        h(
+          Tooltip,
+          { label: t('openSettings'), side: 'bottom' },
+          h(Button, {
+            variant: 'ghost',
+            size: 'sm',
+            'aria-label': t('openSettings'),
+            'data-plugin-settings-shortcut': true,
+            icon: h(IconSettingsOutlineRegular, { size: 18 }),
+            onClick: () => {
+              if (!openSettings()) setSettingsUnavailable(true);
+              else setSettingsUnavailable(false);
+            },
+          }),
+        ),
       );
+      const headerStyle = {
+        ...styles.header,
+        flexDirection: narrow ? 'column' : 'row',
+        alignItems: narrow ? 'stretch' : 'flex-start',
+      };
+      const errorText =
+        error === null ? '' : error.kind === 'http' ? t('errorHttp', { status: error.status }) : t('unreachable');
+
+      if (data === null) {
+        return h(
+          'section',
+          { style: styles.page, 'aria-label': t('title'), 'data-token-usage-panel': true },
+          h('header', { style: headerStyle }, titleBlock, rightGroup),
+          h(
+            'div',
+            { style: { ...styles.body, display: 'grid', placeItems: 'center' } },
+            h(
+              'div',
+              { style: { display: 'grid', gap: 10, justifyItems: 'center' } },
+              settingsUnavailable ? h('p', { role: 'status', style: styles.note }, t('openSettingsFailed')) : null,
+              error !== null
+                ? h('div', { style: styles.error }, `${t('errorTitle')}: ${errorText}`)
+                : h('p', { style: styles.note }, loading ? t('loading') : t('errorTitle')),
+              error !== null && !loading
+                ? h(
+                    Button,
+                    {
+                      variant: 'outline',
+                      size: 'sm',
+                      'data-retry': true,
+                      onClick: () => {
+                        setLoading(true);
+                        load();
+                      },
+                    },
+                    t('errorRetry'),
+                  )
+                : null,
+            ),
+          ),
+        );
+      }
+
+      const periodTabs = ['today', 'last7', 'cycle', 'all'];
+      const periodLabel = (id) => (id === 'today' ? t('today') : id === 'last7' ? t('last7') : id === 'cycle' ? t('monthly') : t('all'));
+      const periodItems = periodTabs.map((id) => ({
+        value: id,
+        label: periodLabel(id),
+        id: `token-usage-period-tab-${id}`,
+        panelId: `token-usage-period-panel-${id}`,
+      }));
+      const periods = account?.periods ?? null;
+      const days = account?.days ?? [];
+      // The day picked in the chart wins over the period tabs; picking one again
+      // clears it, and so does the "show period" button.
+      const dayEntry = selectedDay === null ? null : days.find((item) => item.date === selectedDay) ?? null;
+      const models =
+        dayEntry !== null ? (Array.isArray(dayEntry.models) ? dayEntry.models : []) : account?.modelsByPeriod?.[period] ?? [];
+      const tableLabel = dayEntry !== null ? fullDay(dayEntry.date) : t('period');
+      const seriesTotal = days.reduce((sum, item) => sum + (item.usd ?? 0), 0);
+      const maxBar = Math.max(0, ...days.map((item) => item.usd ?? 0));
+      const periodsCards = periods
+        ? [
+            { id: 'today', label: t('today'), value: periods.today },
+            { id: 'last7', label: t('last7'), value: periods.last7 },
+            { id: 'cycle', label: t('monthly'), value: periods.cycle },
+            { id: 'all', label: t('all'), value: periods.all },
+          ]
+        : [];
 
       return h(
         'section',
         { style: styles.page, 'aria-label': t('title'), 'data-token-usage-panel': true },
-        h(
-          'header',
-          {
-            style: {
-              ...styles.header,
-              flexDirection: narrow ? 'column' : 'row',
-              alignItems: narrow ? 'stretch' : 'flex-start',
-            },
-          },
-          titleBlock,
-          rightGroup,
-        ),
+        h('header', { style: headerStyle }, titleBlock, rightGroup),
         h(
           'div',
           { style: styles.body },
           h(
             'div',
             { style: styles.stack },
-            error !== null ? h('div', { style: styles.error }, `${t('errorTitle')}: ${error}`) : null,
+            settingsUnavailable ? h('p', { role: 'status', style: styles.note }, t('openSettingsFailed')) : null,
+            error !== null ? h('div', { style: styles.error }, `${t('errorTitle')}: ${errorText}`) : null,
             scanning
               ? h('p', { style: styles.note }, `${t('scanning')}: ${t('indexing', { done: data.scan.done, total: data.scan.total })}`)
               : null,
@@ -1003,7 +1754,7 @@ window.__ModuleLoader__.load({
                             ? h('span', null, `${t('credits')}: ${money(account.credits.monthlyRemaining)}`)
                             : null,
                           window.id === 'monthly' && account.credits !== null && account.credits.purchasedRemaining > 0
-                            ? h('span', { title: t('purchasedHint') }, `${t('purchased')}: ${money(account.credits.purchasedRemaining)}`)
+                            ? h('span', { title: t('purchasedHint') }, `${t('purchasedLabel')}: ${money(account.credits.purchasedRemaining)}`)
                             : null,
                           h(
                             'span',
@@ -1111,10 +1862,12 @@ window.__ModuleLoader__.load({
                       'div',
                       {
                         style: {
-                          ...styles.sectionHead,
+                          display: 'flex',
+                          alignItems: narrow ? 'flex-start' : 'center',
+                          justifyContent: 'space-between',
+                          gap: 10,
                           flexDirection: narrow ? 'column' : 'row',
-                          alignItems: narrow ? 'flex-start' : 'baseline',
-                          gap: narrow ? 6 : 10,
+                          flexWrap: 'wrap',
                         },
                       },
                       h('h2', { style: styles.sectionTitle }, tableLabel),
@@ -1123,45 +1876,44 @@ window.__ModuleLoader__.load({
                         'div',
                         {
                           style: {
-                            ...styles.tabs,
                             marginLeft: narrow ? 0 : 'auto',
                             width: narrow ? '100%' : 'auto',
-                            justifyContent: narrow ? 'flex-start' : 'flex-end',
                             opacity: dayEntry !== null ? 0.5 : 1,
                           },
-                          role: 'tablist',
                         },
-                        periodTabs.map((id) =>
-                          h(
-                            'button',
-                            {
-                              key: id,
-                              type: 'button',
-                              role: 'tab',
-                              'aria-selected': dayEntry === null && period === id,
-                              style: dayEntry === null && period === id ? { ...styles.tab, ...styles.tabActive } : styles.tab,
-                              onClick: () => {
-                                setSelectedDay(null);
-                                setPeriod(id);
-                              },
-                            },
-                            periodLabel(id),
-                          ),
-                        ),
+                        h(SegmentedTabs, {
+                          items: periodItems,
+                          value: period,
+                          onChange: (next) => {
+                            setSelectedDay(null);
+                            setPeriod(next);
+                          },
+                          label: t('period'),
+                          size: 'sm',
+                        }),
                       ),
                     ),
-                    models.length === 0
-                      ? h('p', { style: styles.note }, dayEntry !== null ? t('dayNoModels') : t('noModels'))
-                      : h(ModelTable, {
-                          models,
-                          total: dayEntry !== null ? dayEntry.usd : periods?.[period]?.localUsd ?? 0,
-                          t,
-                          money,
-                          tokens,
-                          exactTokens,
-                          locale,
-                          narrow,
-                        }),
+                    h(
+                      'div',
+                      {
+                        role: 'tabpanel',
+                        id: `token-usage-period-panel-${period}`,
+                        'aria-labelledby': `token-usage-period-tab-${period}`,
+                        style: { display: 'grid', gap: 10 },
+                      },
+                      models.length === 0
+                        ? h('p', { style: styles.note }, dayEntry !== null ? t('dayNoModels') : t('noModels'))
+                        : h(ModelTable, {
+                            models,
+                            total: dayEntry !== null ? dayEntry.usd : periods?.[period]?.localUsd ?? 0,
+                            t,
+                            money,
+                            tokens,
+                            exactTokens,
+                            locale,
+                            narrow,
+                          }),
+                    ),
                   ),
                   h(CyclesSection, { t, account, money, stamp, day, narrow }),
                 ),
@@ -1229,11 +1981,12 @@ window.__ModuleLoader__.load({
                 : 'color-mix(in srgb, var(--dsw-alias-brand-primary) 45%, transparent)';
             const summary = t('dayAria', { date: fullDay(item.date), value: money(item.usd) });
             return h(
-              'button',
+              Button,
               {
                 key: item.date,
-                type: 'button',
-                title: `${fullDay(item.date)}: ${money(item.usd)} · ${tokens(item.tokens.total)} tokens`,
+                variant: 'ghost',
+                size: 'sm',
+                title: `${fullDay(item.date)}: ${money(item.usd)} · ${tokens(item.tokens.total)} ${t('tokens')}`,
                 'aria-label': summary,
                 'aria-pressed': isSelected,
                 'data-day': item.date,
@@ -1318,10 +2071,11 @@ window.__ModuleLoader__.load({
           h('div', { style: styles.cardLabel }, t('daySelected')),
           h('div', { style: { fontSize: 14, fontWeight: 600 } }, fullDay(entry.date)),
           h(
-            'button',
+            Button,
             {
-              type: 'button',
-              style: { ...styles.tab, ...styles.tabActive, marginLeft: narrow ? 0 : 'auto' },
+              variant: 'outline',
+              size: 'sm',
+              style: { marginLeft: narrow ? 0 : 'auto' },
               onClick: onClear,
             },
             t('dayClear'),
@@ -1346,7 +2100,7 @@ window.__ModuleLoader__.load({
             'div',
             null,
             h('div', { style: styles.cardLabel }, t('requests')),
-            h('div', { style: { ...styles.money, marginTop: 2 } }, new Intl.NumberFormat(locale ?? 'pt-BR').format(entry.requests)),
+            h('div', { style: { ...styles.money, marginTop: 2 } }, new Intl.NumberFormat(locale || 'en').format(entry.requests)),
             h(
               'div',
               { style: styles.meta },
@@ -1378,7 +2132,7 @@ window.__ModuleLoader__.load({
               'div',
               { style: styles.meta },
               h('span', null, top === null ? '—' : money(top.usd)),
-              h('span', null, top === null ? '' : t('callsCount', { value: new Intl.NumberFormat(locale ?? 'pt-BR').format(top.requests) })),
+              h('span', null, top === null ? '' : t('callsCount', { value: new Intl.NumberFormat(locale || 'en').format(top.requests) })),
             ),
           ),
         ),
@@ -1517,7 +2271,7 @@ window.__ModuleLoader__.load({
               h(
                 'tr',
                 null,
-                h('th', { style: { ...styles.th, ...styles.thLeft } }, t('cycle')),
+                h('th', { style: { ...styles.th, ...styles.thLeft } }, t('cycleColumn')),
                 h('th', { style: styles.th }, t('plan')),
                 h('th', { style: styles.th }, t('purchased')),
                 h('th', { style: styles.th }, t('balance')),
@@ -1545,7 +2299,7 @@ window.__ModuleLoader__.load({
     function ModelTable(props) {
       const { models, total, t, money, tokens, exactTokens, narrow } = props;
       const sum = total > 0 ? total : models.reduce((acc, item) => acc + (item.usd ?? 0), 0);
-      const requests = new Intl.NumberFormat(props.locale ?? 'pt-BR');
+      const requests = new Intl.NumberFormat(props.locale || 'en');
       const share = (item) => (sum > 0 && item.usd !== null ? Math.min(100, Math.round((item.usd / sum) * 100)) : 0);
 
       if (narrow) {
@@ -1634,7 +2388,7 @@ window.__ModuleLoader__.load({
 
     function apply(ctx, config) {
       const t = ctx.locale.bind(NS);
-      ctx.effect(() => ctx.locale.register(NS, { en, 'pt-BR': ptBR }), 'token-usage: dictionaries');
+      ctx.effect(() => ctx.locale.register(NS, { en, pt, es, zh }), 'token-usage: dictionaries');
       ctx.slots.inject('sidebar.panellist', () =>
         ctx.slots.register(
           {
@@ -1647,6 +2401,19 @@ window.__ModuleLoader__.load({
           PanelIcon,
         ),
       );
+      ctx.slots.inject('plugins.bundle.config', () =>
+        ctx.slots.register(
+          {
+            name: 'plugins.bundle.config',
+            key: PACKAGE_NAME,
+            locale: NS,
+            inject: () => ({
+              getConfigForm: () => resolveConfigForm(ctx),
+            }),
+          },
+          PluginSettings,
+        ),
+      );
       ctx.slots.inject('main', () =>
         ctx.slots.register(
           {
@@ -1654,9 +2421,9 @@ window.__ModuleLoader__.load({
             key: PANEL_ID,
             locale: NS,
             inject: () => ({
-              t,
-              locale: ctx.locale.getLocale?.()?.active ?? 'pt-BR',
               refreshSeconds: Number(config?.refreshSeconds) || 60,
+              openSettings: () => openPluginSettings(ctx, PACKAGE_NAME),
+              getLocale: () => activeLocaleOf(ctx),
             }),
           },
           Panel,

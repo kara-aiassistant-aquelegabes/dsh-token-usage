@@ -4,6 +4,44 @@ Every release is an annotated tag `v<version>` with a GitHub Release whose notes
 come from the matching section of this file. The profile pins
 `github:owner/repo#v<version>`, so the running code is always a named release.
 
+## 1.3.0 — 2026-12-16
+
+Bundle settings page, host-locale UI and native controls.
+
+- **Settings page.** `plugins.bundle.config` is registered for
+  `@kara/dsh-token-usage` with a `data-plugin-settings` root. The form reads the
+  `token-usage` namespace through the client `configForms` service and has
+  General and Remote tabs built with `SegmentedTabs`. General edits `timeZone`
+  and `refreshSeconds`; Remote edits `remote.enabled`, `remote.timeoutMs`,
+  `remote.cacheSeconds`, `remote.creditsHistory` and `remote.cyclesKept`.
+  Drafts are saved with a revision-fenced `mutate` call and can be restored.
+  `accounts`, `dataDir`, `remote.credential` and `remote.baseURL` stay
+  YAML-only. A missing configuration service shows a localized unavailable
+  message.
+- **Settings shortcut.** The panel header has a top-right gear as its last
+  action, built with native `Button`, `Tooltip` and `IconSettingsOutlineRegular`.
+  It opens the bundle settings page through `pluginNavigation.openBundle` and
+  shows a localized message when that service is unavailable.
+- **Host locale.** The in-panel language picker and the
+  `token-usage:language` localStorage override are gone. The panel follows the
+  active host locale, exposes `en`, `pt`, `es` and `zh` dictionaries, and uses
+  the active host locale for Intl number, money, date and duration formatting.
+- **Localization.** Added Spanish and Chinese copy, completed all four
+  dictionaries with key and placeholder parity, localized the remaining
+  literals (including the day-bar `tokens` title, error states, duration units
+  and the cycle table header), and fixed the duplicated `purchased` key with a
+  distinct `purchasedLabel`. `locale/pt-BR.json` is now `locale/pt.json`, with
+  `locale/es.json` and `locale/zh.json` added.
+- **Native controls.** The provider picker is the adapted `SearchableSelect`
+  over the native `Menu`, still shown only with more than one account and still
+  remembering `token-usage:account`. The period strip is `SegmentedTabs` with a
+  matching `tabpanel`; action buttons and day bars use native `Button`; the
+  custom dropdown and its rgba shadow are removed.
+- **Tests.** Added client UI tests for the settings slot and root, configForms
+  subscription and save/revision flow, gear shortcut, host-locale following,
+  searchable provider select, period tabs, dictionary parity and locale
+  metadata. Version bumped to 1.3.0.
+
 ## 1.2.1 — 2026-12-09
 
 Wording only.

@@ -17,7 +17,8 @@ last good reading stays visible and the breakdown keeps working.
 
 ## Requirements
 
-- DSH 0.2.x with the `web` profile.
+- DSH 0.3.x with the `web` profile (the bundle settings page uses the
+  `plugins.bundle.config` slot).
 - A Command Code provider configured in DSH, with one or more routes whose base
   URL points at `api.commandcode.ai`.
 - Node 20 or newer (DSH already ships it).
@@ -68,10 +69,34 @@ Optional fields:
       enabled: true
       timeoutMs: 8000
       cacheSeconds: 60
+      creditsHistory: true
+      cyclesKept: 24
       # credential: ''      # empty: use each route's apiKeyEnv
       # baseURL: ''         # empty: use the route's origin
     accounts: []             # empty: discover from the provider configuration
 ```
+
+## Settings page
+
+The Plugins page for `@kara/dsh-token-usage` renders the bundle settings, and
+the gear in the panel header opens it and scrolls to the form. The form has two
+tabs:
+
+- **General:** `timeZone` (free text) and `refreshSeconds` (number, 10 to 3600).
+- **Remote:** `remote.enabled` (switch), `remote.timeoutMs` (number, 1000 to
+  30000), `remote.cacheSeconds` (number, 10 to 600), `remote.creditsHistory`
+  (switch) and `remote.cyclesKept` (number, 1 to 120).
+
+Edits stay staged until **Save**, which writes the changed fields through the
+Host configuration service with the revision the draft was read at;
+**Restore** drops the staged edits. When the configuration service or the
+`token-usage` namespace is unavailable, the page shows a localized message
+instead of the form.
+
+Four settings stay YAML-only and are not part of the form: `accounts`,
+`dataDir`, `remote.credential` and `remote.baseURL`. Edit them in the bundle
+row's `config` block in `cordis.patch.yml` (or the profile patch that applies
+it).
 
 To override discovery, declare an account. Only the fields you set are used; the
 rest still come from discovery:
@@ -109,15 +134,16 @@ The day breakdown comes in the same payload as the rest of the summary
 (`accounts[0].days[].models`), so opening a day costs no extra request. A day and
 the period that contains it are computed in the same pass and always agree.
 
-## Language
+## Interface language
 
-The header has a language selector with Português (BR) and English. The panel
-starts in the Harness locale (a locale such as `en-US` selects English) and
-remembers a manual choice per browser (`localStorage`, key
-`token-usage:language`). Every visible string goes through the panel dictionary,
-including the notes about the official reading and the models without a price.
-Those notes travel as `{ code, params }` in the summary payload instead of
-sentences, so a client renders them in the language it is showing.
+The panel follows the Harness interface language and has no language picker of
+its own. The dictionaries cover `en`, `pt`, `es` and `zh`; the bundle metadata
+files under `locale/` use the same four ids. Every visible string goes through
+the host `t` function, including the notes about the official reading and the
+models without a price. Those notes travel as `{ code, params }` in the summary
+payload instead of sentences, so a client renders them in the active host
+locale. Number, money, date and duration formatting also use the active host
+locale.
 
 ## How the numbers are built
 
@@ -235,8 +261,8 @@ written when a reading changes something, capped at `remote.cyclesKept` entries
 
 The Host lists every account it discovered, one per provider adapter whose routes
 appear in the profile's model configuration. With a single account the header has
-no picker and looks exactly as before. With two or more, a `Provider` control
-appears next to the language control; the choice is remembered per browser
+no picker and looks exactly as before. With two or more, a searchable
+`Provider` select appears in the header; the choice is remembered per browser
 (`localStorage`, key `token-usage:account`) and falls back to the first account
 with usage when the saved one is gone.
 
@@ -272,8 +298,8 @@ code that runs is a named release rather than whatever the branch held at instal
 time.
 
 ```sh
-git tag -a v1.2.0 -m "v1.2.0"
-git push origin v1.2.0
+git tag -a v1.3.0 -m "v1.3.0"
+git push origin v1.3.0
 ```
 
 Then bump the tag in the consuming profile's dependency line and run
