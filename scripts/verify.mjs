@@ -43,7 +43,7 @@ for (const file of manifest.files ?? []) {
   check(`files entry ${file}`, fs.existsSync(path.join(ROOT, file)));
 }
 
-for (const locale of ['en', 'pt-BR']) {
+for (const locale of ['en', 'pt', 'es', 'zh']) {
   const dictionary = readJson(`locale/${locale}.json`);
   check(`locale ${locale} title`, typeof dictionary?.meta?.title === 'string' && dictionary.meta.title.length > 0);
   check(`locale ${locale} description`, typeof dictionary?.meta?.description === 'string' && dictionary.meta.description.length > 20);
@@ -112,16 +112,25 @@ check('client uses the module loader', client.includes('window.__ModuleLoader__.
 check('client registers the main slot', client.includes("name: 'main'"));
 check('client registers the sidebar entry', client.includes("name: 'sidebar.panellist'"));
 check('client uses theme tokens', client.includes('var(--dsw-alias-'));
-check('client does not import Harness packages', !/require\(['"]@deepseek-ai\//.test(client));
+const harnessRequires = [...client.matchAll(/require\(['"](@deepseek-ai\/[^'"]+)['"]\)/g)].map((match) => match[1]);
+check('client only requires the shared primitives package', harnessRequires.every((id) => id === '@deepseek-ai/dsh-client-ui-primitives/client'));
+check('client requires the shared primitives', harnessRequires.includes('@deepseek-ai/dsh-client-ui-primitives/client'));
 
-// The day drill-down and the language selector are the 1.1 features; a
-// regression here is invisible until someone clicks a bar.
+// The day drill-down is a 1.1 feature; a regression here is invisible until
+// someone clicks a bar.
 check('client has clickable day bars', client.includes("'data-day': item.date"));
 check('client marks the picked bar', client.includes("'aria-pressed': isSelected"));
 check('client renders the day card', client.includes('function DayDetail'));
-check('client has a language selector', client.includes('function Picker'));
-check('client offers both languages', client.includes("label: 'Português (BR)'") && client.includes("label: 'English'"));
-check('client remembers the language', client.includes('token-usage:language'));
+// 1.3: bundle settings page, host locale, native controls and the gear shortcut.
+check('client registers the bundle settings page', client.includes("name: 'plugins.bundle.config'") && client.includes('key: PACKAGE_NAME'));
+check('client reads the configForms namespace', client.includes("ctx.get('configForms')") && client.includes('CONFIG_NAMESPACE'));
+check('settings root carries data-plugin-settings', client.includes("'data-plugin-settings': true"));
+check('client has the settings shortcut', client.includes("'data-plugin-settings-shortcut': true"));
+check('client follows the host locale', !client.includes('token-usage:language') && !client.includes("label: 'Português (BR)'"));
+check('client registers en, pt, es and zh dictionaries', client.includes('ctx.locale.register(NS, { en, pt, es, zh })'));
+check('client uses the native segmented tabs', client.includes('h(SegmentedTabs,'));
+check('client uses the searchable provider select', client.includes('h(SearchableSelect,'));
+check('client uses no raw buttons', !client.includes("h('button'"));
 const summarySource = fs.readFileSync(path.join(ROOT, 'lib/summary.js'), 'utf8');
 check('summary notes are codes, not sentences', !summarySource.includes('Leitura oficial indispon'));
 

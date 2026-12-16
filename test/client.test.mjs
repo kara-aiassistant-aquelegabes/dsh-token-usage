@@ -2,35 +2,144 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { pathToFileURL } from 'node:url';
+
 /**
- * Minimal React stand-in.
+ * Minimal React runtime with hook state and mount effects.
  *
- * The plugin is a plain-JS client module; the browser supplies the real React
- * from its module table. This stub proves the module registers itself, that
- * `apply` installs the two slots, and that the components execute without
- * touching browser-only APIs at import time. It is not a rendering test.
+ * The plugin is a plain-JS lazy-CJS client module; the browser supplies the
+ * real React and the shared primitive atoms from its module table. This
+ * harness runs the slot components directly, keeps state between rerenders,
+ * and lets the test drive controls, save flows and locale switches without a
+ * browser. Child components stay as elements, so a tree walk inspects the
+ * props the page passes to the native atoms.
  */
-const React = {
-  Fragment: Symbol('react.fragment'),
-  createElement(type, props, ...children) {
-    return { type, props: { ...(props ?? {}), children: children.length === 0 ? undefined : children } };
-  },
-  useState(initial) {
-    return [typeof initial === 'function' ? initial() : initial, () => {}];
-  },
-  useEffect() {},
-  useMemo(factory) {
-    return factory();
-  },
-  useCallback(fn) {
-    return fn;
-  },
-  useRef(value) {
-    return { current: value };
-  },
-};
+function createReactHarness() {
+  let instance = null;
+
+  const depsChanged = (previous, next) =>
+    previous === undefined ||
+    next === undefined ||
+    previous.length !== next.length ||
+    previous.some((value, index) => !Object.is(value, next[index]));
+
+  const React = {
+    Fragment: Symbol('react.fragment'),
+    createElement(type, props, ...children) {
+      const renderedChildren = children.length === 0 ? undefined : children.length === 1 ? children[0] : children;
+      return { type, props: { ...(props ?? {}), children: renderedChildren } };
+    },
+    useState(initial) {
+      const current = instance;
+      const index = current.cursor++;
+      if (!(index in current.hooks)) {
+        current.hooks[index] = { value: typeof initial === 'function' ? initial() : initial };
+      }
+      const hook = current.hooks[index];
+      const setState = (next) => {
+        const value = typeof next === 'function' ? next(hook.value) : next;
+        if (!Object.is(value, hook.value)) {
+          hook.value = value;
+          current.dirty = true;
+        }
+      };
+      return [hook.value, setState];
+    },
+    useEffect(effect, deps) {
+      const current = instance;
+      const index = current.cursor++;
+      const hook = current.hooks[index] ?? (current.hooks[index] = {});
+      if (depsChanged(hook.deps, deps)) {
+        hook.effect = effect;
+        hook.deps = deps;
+        current.pendingEffects.push(hook);
+      }
+    },
+    useMemo(factory, deps) {
+      const current = instance;
+      const index = current.cursor++;
+      const hook = current.hooks[index] ?? (current.hooks[index] = {});
+      if (depsChanged(hook.deps, deps)) {
+        hook.value = factory();
+        hook.deps = deps;
+      }
+      return hook.value;
+    },
+    useCallback(fn, deps) {
+      return React.useMemo(() => fn, deps);
+    },
+    useRef(initial) {
+      const current = instance;
+      const index = current.cursor++;
+      return current.hooks[index] ?? (current.hooks[index] = { current: initial });
+    },
+  };
+
+  function renderOnce() {
+    instance.cursor = 0;
+    instance.dirty = false;
+    instance.pendingEffects = [];
+    return instance.component(instance.props);
+  }
+
+  return {
+    React,
+    render(component, props) {
+      if (instance === null) {
+        instance = { component, props, hooks: [], cursor: 0, dirty: false, pendingEffects: [] };
+      } else {
+        instance.component = component;
+        instance.props = props;
+      }
+      return renderOnce();
+    },
+    rerender() {
+      return renderOnce();
+    },
+    flushEffects() {
+      const pending = instance.pendingEffects;
+      instance.pendingEffects = [];
+      for (const hook of pending) {
+        if (typeof hook.cleanup === 'function') hook.cleanup();
+        const cleanup = hook.effect();
+        hook.cleanup = typeof cleanup === 'function' ? cleanup : undefined;
+      }
+    },
+    unmount() {
+      if (instance === null) return;
+      for (const hook of instance.hooks) {
+        if (typeof hook?.cleanup === 'function') hook.cleanup();
+      }
+      instance = null;
+    },
+  };
+}
+
+function createPrimitives() {
+  const primitives = {};
+  for (const name of [
+    'Button',
+    'Tooltip',
+    'IconSettingsOutlineRegular',
+    'SegmentedTabs',
+    'Switch',
+    'Input',
+    'Menu',
+  ]) {
+    const component = function Primitive(props) {
+      return { type: `primitive:${name}`, props };
+    };
+    Object.defineProperty(component, 'name', { value: name });
+    primitives[name] = component;
+  }
+  return primitives;
+}
+
+let loadSequence = 0;
 
 async function loadClient() {
+  const harness = createReactHarness();
+  const primitives = createPrimitives();
+  const storage = new Map();
   let captured = null;
   globalThis.window = {
     __ModuleLoader__: {
@@ -38,77 +147,71 @@ async function loadClient() {
         captured = definition;
       },
     },
+    localStorage: {
+      getItem: (key) => (storage.has(key) ? storage.get(key) : null),
+      setItem: (key, value) => {
+        storage.set(key, String(value));
+      },
+      removeItem: (key) => {
+        storage.delete(key);
+      },
+    },
   };
-  await import(`${pathToFileURL(new URL('../client.js', import.meta.url).pathname).href}?test=${Date.now()}`);
+  const query = `?test=${Date.now()}-${loadSequence++}`;
+  await import(`${pathToFileURL(new URL('../client.js', import.meta.url).pathname).href}${query}`);
   assert.ok(captured !== null, 'the module registered itself with the loader');
   assert.equal(captured.id, '@kara/dsh-token-usage');
   const exports = captured.factory((specifier) => {
-    if (specifier === 'react') return React;
+    if (specifier === 'react') return harness.React;
+    if (specifier === '@deepseek-ai/dsh-client-ui-primitives/client') return primitives;
     throw new Error(`unexpected require: ${specifier}`);
   });
   assert.deepEqual(exports.inject, ['slots', 'locale']);
-  return exports;
+  return { exports, harness, primitives, storage };
 }
 
-function fakeContext() {
+function fakeContext({ active = 'pt', configForms, pluginNavigation } = {}) {
+  const state = { active };
+  const dictionaries = {};
+  const services = new Map();
+  if (configForms !== undefined) services.set('configForms', configForms);
+  if (pluginNavigation !== undefined) services.set('pluginNavigation', pluginNavigation);
   const registrations = [];
   const ctx = {
     locale: {
-      register: () => () => {},
-      bind: () => (key) => key,
-      getLocale: () => ({ active: 'pt-BR' }),
+      register(namespace, dicts) {
+        dictionaries[namespace] = dicts;
+        return () => {};
+      },
+      bind(namespace) {
+        return (key, params) => {
+          const table = dictionaries[namespace] ?? {};
+          const template = table[state.active]?.[key] ?? table.en?.[key] ?? key;
+          if (params === undefined) return template;
+          return template.replace(/\{(\w+)\}/g, (match, name) =>
+            name in params ? String(params[name]) : match,
+          );
+        };
+      },
+      getLocale() {
+        return { active: state.active };
+      },
     },
     effect: (callback) => callback(),
     slots: {
-      inject: (key, callback) => callback(),
+      inject: (_key, callback) => callback(),
       register: (options, component) => {
         registrations.push({ options, component });
         return () => {};
       },
     },
+    get(name) {
+      return services.get(name);
+    },
   };
-  return { ctx, registrations };
+  return { ctx, registrations, dictionaries, state, services };
 }
 
-test('the client registers the sidebar entry and the main panel', async () => {
-  const { apply } = await loadClient();
-  const { ctx, registrations } = fakeContext();
-  apply(ctx, { refreshSeconds: 60 });
-
-  assert.equal(registrations.length, 2);
-  const panel = registrations.find((item) => item.options.name === 'main');
-  const icon = registrations.find((item) => item.options.name === 'sidebar.panellist');
-  assert.ok(panel !== undefined);
-  assert.ok(icon !== undefined);
-  assert.equal(panel.options.key, 'token-usage');
-  assert.equal(icon.options.name, 'sidebar.panellist');
-  assert.equal(icon.options.id, 'token-usage');
-  assert.equal(icon.options.order, 20);
-  assert.equal(typeof icon.options.label, 'function');
-  assert.equal(icon.options.label(), 'panel');
-
-  const iconTree = icon.component({ size: 18, active: true });
-  assert.equal(iconTree.type, 'svg');
-  assert.equal(iconTree.props.width, 18);
-});
-
-test('the panel component runs its hooks and returns the loading shell', async () => {
-  const { apply } = await loadClient();
-  const { ctx, registrations } = fakeContext();
-  apply(ctx, { refreshSeconds: 60 });
-  const panel = registrations.find((item) => item.options.name === 'main');
-  const props = panel.options.inject();
-  const tree = panel.component(props);
-  assert.equal(tree.type, 'section');
-  assert.equal(tree.props['data-token-usage-panel'], true);
-});
-
-/**
- * Walk a rendered tree and collect every node that satisfies a predicate.
- *
- * The stub element is `{ type, props }`, so a plain recursive walk is enough
- * to prove which controls the panel actually puts on screen.
- */
 function walk(node, predicate, found = []) {
   if (node === null || node === undefined || typeof node !== 'object') return found;
   if (Array.isArray(node)) {
@@ -121,100 +224,661 @@ function walk(node, predicate, found = []) {
   return found;
 }
 
-test('both dictionaries carry the day and language keys', async () => {
-  const { apply } = await loadClient();
-  const dictionaries = {};
-  const { ctx, registrations } = fakeContext();
-  ctx.locale.register = (namespace, dicts) => {
-    dictionaries[namespace] = dicts;
-    return () => {};
-  };
-  apply(ctx, { refreshSeconds: 60 });
-  assert.ok(dictionaries['token-usage'], 'the panel registers its dictionaries');
+function findAllByType(tree, type) {
+  return walk(tree, (node) => node.type === type);
+}
 
-  const { en: english, 'pt-BR': portuguese } = dictionaries['token-usage'];
-  // A key present in one dictionary and missing in the other would fall back to
-  // the raw key name on screen, so both must agree.
-  assert.deepEqual(Object.keys(english).sort(), Object.keys(portuguese).sort());
+function findFirst(tree, predicate) {
+  return walk(tree, predicate)[0];
+}
 
-  for (const key of ['daySelected', 'dayClear', 'dayPosition', 'dayModels', 'noteRemoteError', 'language']) {
-    assert.equal(typeof english[key], 'string', `en has ${key}`);
-    assert.equal(typeof portuguese[key], 'string', `pt-BR has ${key}`);
+function collectText(node, found = []) {
+  if (typeof node === 'string' || typeof node === 'number') {
+    found.push(String(node));
+    return found;
   }
-  assert.equal(portuguese.language, 'Idioma');
-  assert.equal(english.language, 'Language');
+  if (Array.isArray(node)) {
+    for (const child of node) collectText(child, found);
+    return found;
+  }
+  if (node === null || node === undefined || typeof node !== 'object') return found;
+  collectText(node.props?.children, found);
+  return found;
+}
+
+function textOf(tree) {
+  return collectText(tree).join(' ').replace(/\u00a0/g, ' ');
+}
+
+function renderChild(tree, name) {
+  const node = findFirst(tree, (item) => item.type?.name === name);
+  assert.ok(node, `${name} element exists`);
+  return node.type(node.props);
+}
+
+function findRegistration(registrations, name) {
+  const found = registrations.find((item) => item.options.name === name);
+  assert.ok(found, `registered slot ${name}`);
+  return found;
+}
+
+function renderSlot(harness, registration, t, extra = {}) {
+  const injected = typeof registration.options.inject === 'function' ? registration.options.inject() : {};
+  return harness.render(registration.component, { ...injected, t, ...extra });
+}
+
+function fixtureAccount(id, displayName) {
+  return {
+    id,
+    displayName,
+    adapter: 'command-code',
+    remoteStatus: 'ok',
+    credentialConfigured: true,
+    hasUsage: true,
+    plan: 'Pro',
+    period: { start: '2026-12-01T00:00:00Z', end: '2026-12-31T23:59:59Z' },
+    requests: 12,
+    windows: [
+      { id: 'fiveHour', usedUsd: 1.2, capUsd: 10, source: 'provider', resetsAt: Date.now() + 3_600_000 },
+      { id: 'weekly', usedUsd: 4, capUsd: 35, source: 'provider', resetsAt: Date.now() + 86_400_000 },
+      { id: 'monthly', usedUsd: 10, capUsd: 70, source: 'provider', resetsAt: Date.now() + 172_800_000 },
+    ],
+    credits: { monthlyRemaining: 60, purchasedRemaining: 5 },
+    purchased: { remaining: 5, spentToday: 1 },
+    cycleTotals: { cost: 10, purchased: 1 },
+    moat: null,
+    periods: {
+      today: { usd: 1, requests: 2, tokens: { total: 1000 }, localUsd: 1, usdSource: 'provider' },
+      last7: { usd: 3, requests: 5, tokens: { total: 3000 }, localUsd: 3, usdSource: 'provider' },
+      cycle: { usd: 10, requests: 12, tokens: { total: 12000 }, localUsd: 10, usdSource: 'provider' },
+      all: { usd: 10, requests: 12, tokens: { total: 12000 }, localUsd: 10, usdSource: 'provider' },
+    },
+    modelsByPeriod: {
+      today: [
+        { model: 'deepseek/deepseek-v4.1-flash', requests: 2, usd: 1, tokens: { input: 100, output: 50, cacheRead: 10 } },
+      ],
+      last7: [],
+      cycle: [
+        { model: 'deepseek/deepseek-v4.1-flash', requests: 12, usd: 10, tokens: { input: 600, output: 300, cacheRead: 60 } },
+      ],
+      all: [],
+    },
+    days: [
+      {
+        date: '2026-12-15',
+        usd: 2,
+        requests: 3,
+        tokens: { total: 2000, input: 1000, output: 500, cacheRead: 500 },
+        models: [
+          { model: 'deepseek/deepseek-v4.1-flash', requests: 3, usd: 2, tokens: { input: 1, output: 1, cacheRead: 1 } },
+        ],
+      },
+    ],
+    cycles: [],
+    notes: [],
+    reconciliation: null,
+  };
+}
+
+function fixturePayload(accounts = [fixtureAccount('command-code', 'Command Code')]) {
+  return {
+    accounts,
+    scan: { state: 'idle', done: 0, total: 0, errors: 0 },
+    remote: { status: 'ok', fetchedAt: Date.now() - 60_000, errors: {} },
+    notes: [],
+  };
+}
+
+function settingsSnapshot(overrides = {}) {
+  return {
+    status: 'ready',
+    value: {
+      timeZone: 'America/Sao_Paulo',
+      dataDir: '',
+      refreshSeconds: 60,
+      remote: {
+        enabled: true,
+        credential: '',
+        baseURL: '',
+        timeoutMs: 8000,
+        cacheSeconds: 60,
+        creditsHistory: true,
+        cyclesKept: 24,
+      },
+      accounts: [],
+    },
+    base: undefined,
+    user: undefined,
+    revision: 4,
+    writable: true,
+    ...overrides,
+  };
+}
+
+function applySettingOp(section, op) {
+  if (op.op === 'unset') return section;
+  const next = structuredClone(section);
+  let target = next;
+  for (let index = 0; index < op.path.length - 1; index++) {
+    const key = op.path[index];
+    if (target[key] === null || typeof target[key] !== 'object') target[key] = {};
+    target = target[key];
+  }
+  target[op.path[op.path.length - 1]] = op.value;
+  return next;
+}
+
+function fakeForm(initial = settingsSnapshot()) {
+  let snapshot = initial;
+  const listeners = new Set();
+  const form = {
+    getSnapshotCalls: 0,
+    subscribeCalls: 0,
+    mutations: [],
+    accepted: true,
+    getSnapshot() {
+      form.getSnapshotCalls += 1;
+      return snapshot;
+    },
+    subscribe(listener) {
+      form.subscribeCalls += 1;
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    async mutate(ops, revision) {
+      form.mutations.push({ ops, revision });
+      if (!form.accepted) return false;
+      let value = snapshot.value;
+      for (const op of ops) value = applySettingOp(value, op);
+      snapshot = { ...snapshot, value, revision: (snapshot.revision ?? 0) + 1 };
+      for (const listener of [...listeners]) listener();
+      return true;
+    },
+    push(next) {
+      snapshot = next;
+      for (const listener of [...listeners]) listener();
+    },
+  };
+  return form;
+}
+
+test('the client registers the sidebar entry, settings page and main panel', async () => {
+  const { exports, harness } = await loadClient();
+  const { ctx, registrations, state } = fakeContext({ active: 'pt' });
+  exports.apply(ctx, { refreshSeconds: 60 });
+
+  assert.equal(registrations.length, 3);
+  const panel = findRegistration(registrations, 'main');
+  const icon = findRegistration(registrations, 'sidebar.panellist');
+  const settings = findRegistration(registrations, 'plugins.bundle.config');
+
+  assert.equal(panel.options.key, 'token-usage');
+  assert.equal(panel.options.locale, 'token-usage');
+  assert.equal(icon.options.id, 'token-usage');
+  assert.equal(icon.options.order, 20);
+  assert.equal(icon.options.locale, 'token-usage');
+  assert.equal(typeof icon.options.label, 'function');
+  assert.equal(icon.options.label(), 'Consumo');
+  state.active = 'en';
+  assert.equal(icon.options.label(), 'Usage');
+
+  const iconTree = icon.component({ size: 18, active: true });
+  assert.equal(iconTree.type, 'svg');
+  assert.equal(iconTree.props.width, 18);
+
+  assert.equal(settings.options.key, '@kara/dsh-token-usage');
+  assert.equal(settings.options.locale, 'token-usage');
+  assert.equal(typeof settings.options.inject, 'function');
+  assert.equal(typeof settings.options.inject().getConfigForm, 'function');
+
+  const injected = panel.options.inject();
+  assert.equal(injected.refreshSeconds, 60);
+  assert.equal(typeof injected.openSettings, 'function');
+  assert.equal(typeof injected.getLocale, 'function');
+  assert.equal(injected.openSettings(), false, 'no pluginNavigation means the shortcut reports failure');
+  assert.equal(injected.getLocale(), 'en');
+  state.active = 'zh';
+  assert.equal(injected.getLocale(), 'zh', 'the locale getter follows the active host locale');
+  harness.unmount();
 });
 
-test('an English Harness locale selects the English dictionary', async () => {
-  const { apply } = await loadClient();
-  const { ctx, registrations } = fakeContext();
-  // "en-US" is the shape a browser locale usually has; matching it exactly
-  // against "en" would silently drop the panel back to Portuguese.
-  ctx.locale.getLocale = () => ({ active: 'en-US' });
-  apply(ctx, { refreshSeconds: 60 });
-  const panel = registrations.find((item) => item.options.name === 'main');
-  const tree = panel.component(panel.options.inject());
-  assert.equal(tree.props['aria-label'], 'Usage and spend');
-});
+test('the panel keeps the header, gear and localized loading state before payload', async () => {
+  const { exports, harness, primitives } = await loadClient();
+  const { ctx, registrations, state } = fakeContext({ active: 'pt' });
+  exports.apply(ctx, { refreshSeconds: 60 });
+  const panel = findRegistration(registrations, 'main');
+  const t = ctx.locale.bind('token-usage');
+  const injected = panel.options.inject();
+  let tree = renderSlot(harness, panel, t);
 
-test('the panel renders no day bar before the first payload', async () => {
-  const { apply } = await loadClient();
-  const { ctx, registrations } = fakeContext();
-  apply(ctx, { refreshSeconds: 60 });
-  const panel = registrations.find((item) => item.options.name === 'main');
-  const tree = panel.component(panel.options.inject());
   assert.equal(tree.type, 'section');
+  assert.equal(tree.props['data-token-usage-panel'], true);
+  assert.ok(textOf(tree).includes('Uso e consumo'));
+  assert.ok(textOf(tree).includes('Carregando o consumo'));
   assert.equal(walk(tree, (node) => node.props?.['data-day'] !== undefined).length, 0);
+
+  const gear = findFirst(tree, (node) => node.props?.['data-plugin-settings-shortcut'] === true);
+  assert.ok(gear, 'the settings gear is rendered');
+  assert.equal(gear.type, primitives.Button, 'the gear uses the native Button');
+  assert.equal(gear.props['aria-label'], 'Abrir configurações');
+  assert.equal(gear.props.icon.type, primitives.IconSettingsOutlineRegular);
+
+  const tooltip = findFirst(tree, (node) => node.type === primitives.Tooltip);
+  assert.ok(tooltip, 'the gear has a tooltip');
+  assert.equal(tooltip.props.label, 'Abrir configurações');
+  assert.equal(tooltip.props.children.props['data-plugin-settings-shortcut'], true);
+
+  const header = findFirst(tree, (node) => node.type === 'header');
+  const headerButtons = walk(header, (node) => node.type === primitives.Button);
+  assert.equal(headerButtons.at(-1), gear, 'the gear is the last header action');
+
+  gear.props.onClick();
+  tree = harness.rerender();
+  assert.ok(textOf(tree).includes('As configurações estão indisponíveis no momento.'));
+
+  tree = renderSlot(harness, panel, t, { openSettings: () => true });
+  const workingGear = findFirst(tree, (node) => node.props?.['data-plugin-settings-shortcut'] === true);
+  workingGear.props.onClick();
+  tree = harness.rerender();
+  assert.ok(!textOf(tree).includes('As configurações estão indisponíveis no momento.'));
+
+  const openCalls = [];
+  const withNavigation = fakeContext({
+    active: 'en',
+    pluginNavigation: {
+      openBundle(name) {
+        openCalls.push(name);
+        return true;
+      },
+    },
+  });
+  exports.apply(withNavigation.ctx, { refreshSeconds: 60 });
+  const mainWithNavigation = findRegistration(withNavigation.registrations, 'main');
+  const openSettings = mainWithNavigation.options.inject().openSettings;
+  assert.equal(openSettings(), true);
+  assert.deepEqual(openCalls, ['@kara/dsh-token-usage']);
+  harness.unmount();
 });
 
-test('the dictionaries cover the on-demand and membership keys too', async () => {
-  const { apply } = await loadClient();
-  const dictionaries = {};
-  const { ctx } = fakeContext();
-  ctx.locale.register = (namespace, dicts) => {
-    dictionaries[namespace] = dicts;
-    return () => {};
-  };
-  apply(ctx, { refreshSeconds: 60 });
-  const { en: english, 'pt-BR': portuguese } = dictionaries['token-usage'];
-  for (const key of [
-    'provider',
-    'purchased',
-    'purchasedTitle',
-    'purchasedRemaining',
-    'purchasedSpent',
-    'moatSaved',
-    'moatApplied',
-    'moatEstimate',
-    'moatListPrice',
-    'moatMemberPrice',
-    'cycles',
-    'cycleClosed',
-    'notePurchasedFromSummary',
-  ]) {
-    assert.equal(typeof english[key], 'string', `en has ${key}`);
-    assert.equal(typeof portuguese[key], 'string', `pt-BR has ${key}`);
+test('the panel follows the host locale without a language picker or localStorage override', async () => {
+  const { exports, harness } = await loadClient();
+  const { ctx, registrations, dictionaries, state } = fakeContext({ active: 'pt' });
+  exports.apply(ctx, { refreshSeconds: 60 });
+  const panel = findRegistration(registrations, 'main');
+  const t = ctx.locale.bind('token-usage');
+
+  assert.deepEqual(Object.keys(dictionaries['token-usage']).sort(), ['en', 'es', 'pt', 'zh']);
+  const source = fs.readFileSync(new URL('../client.js', import.meta.url), 'utf8');
+  assert.ok(!source.includes('token-usage:language'));
+  assert.ok(!source.includes('LANGUAGES'));
+  assert.ok(!source.includes('LanguageIcon'));
+  assert.ok(!source.includes('pt-BR'));
+  assert.ok(!source.includes("t('language')"));
+  assert.ok(!Object.hasOwn(dictionaries['token-usage'].en, 'language'));
+
+  for (const active of ['pt', 'en', 'es', 'zh']) {
+    state.active = active;
+    const tree = renderSlot(harness, panel, t);
+    const expected = dictionaries['token-usage'][active].title;
+    assert.equal(tree.props['aria-label'], expected, `${active} aria-label`);
+    assert.ok(textOf(tree).includes(expected), `${active} title`);
   }
-  assert.equal(english.provider, 'Provider');
-  assert.equal(portuguese.provider, 'Provedor');
-  assert.equal(english.purchasedTitle, 'Bought credit');
+  harness.unmount();
 });
 
-test('the panel keeps the provider and language memory keys apart', async () => {
+test('the dictionaries carry the same keys and placeholders in en, pt, es and zh', async () => {
+  const { exports, harness } = await loadClient();
+  const { ctx, dictionaries } = fakeContext({ active: 'en' });
+  exports.apply(ctx, {});
+  const dicts = dictionaries['token-usage'];
+  assert.deepEqual(Object.keys(dicts).sort(), ['en', 'es', 'pt', 'zh']);
+  const enKeys = Object.keys(dicts.en).sort();
+  const placeholders = (text) => [...String(text).matchAll(/\{(\w+)\}/g)].map((match) => match[1]).sort();
+  for (const locale of ['pt', 'es', 'zh']) {
+    assert.deepEqual(Object.keys(dicts[locale]).sort(), enKeys, `${locale} key parity`);
+    for (const key of enKeys) {
+      assert.equal(typeof dicts[locale][key], 'string', `${locale}.${key} is a string`);
+      assert.ok(dicts[locale][key].length > 0, `${locale}.${key} is not empty`);
+      assert.deepEqual(placeholders(dicts[locale][key]), placeholders(dicts.en[key]), `${locale}.${key} placeholders`);
+    }
+  }
+  assert.equal(dicts.en.tokens, 'tokens');
+  assert.equal(dicts.en.purchased, 'Bought');
+  assert.equal(dicts.en.purchasedLabel, 'purchased');
+  assert.equal(dicts.pt.purchasedLabel, 'comprado');
+
+  // No dictionary repeats a key; duplicates silently overwrite and split the copy.
   const source = fs.readFileSync(new URL('../client.js', import.meta.url), 'utf8');
-  assert.ok(source.includes("'token-usage:language'"));
-  assert.ok(source.includes("'token-usage:account'"));
-  // The provider picker only appears when there is more than one account.
-  assert.ok(source.includes('accounts.length > 1'));
+  for (const locale of ['en', 'pt', 'es', 'zh']) {
+    const start = source.indexOf(`    const ${locale} = {`);
+    const end = source.indexOf('\n    };', start);
+    const block = source.slice(start, end);
+    const keys = [...block.matchAll(/^      ([A-Za-z0-9_]+):/gm)].map((match) => match[1]);
+    assert.equal(new Set(keys).size, keys.length, `${locale} has no duplicate keys`);
+  }
+  const usage = [...source.matchAll(/\bt\('([A-Za-z0-9_]+)'/g)].map((match) => match[1]);
+  for (const key of new Set(usage)) assert.ok(enKeys.includes(key), `client t() key ${key} exists in en`);
+  harness.unmount();
 });
 
-test('the provider picker is gated on more than one account', async () => {
+test('the provider picker is a searchable select and remembers the account', async () => {
+  const { exports, harness, primitives, storage } = await loadClient();
+  const { ctx, registrations } = fakeContext({ active: 'pt' });
+  exports.apply(ctx, { refreshSeconds: 60 });
+  const panel = findRegistration(registrations, 'main');
+  const t = ctx.locale.bind('token-usage');
+
+  const single = renderSlot(harness, panel, t, { initialData: fixturePayload() });
+  assert.equal(findAllByType(single, primitives.SegmentedTabs).length, 1, 'only the period control has tabs');
+  assert.equal(walk(single, (node) => node.type?.name === 'SearchableSelect').length, 0, 'one account hides the picker');
+  harness.unmount();
+
+  const twoAccounts = [
+    fixtureAccount('command-code', 'Command Code'),
+    fixtureAccount('second', 'Second Provider'),
+  ];
+  let tree = renderSlot(harness, panel, t, { initialData: fixturePayload(twoAccounts) });
+  const selects = walk(tree, (node) => node.type?.name === 'SearchableSelect');
+  assert.equal(selects.length, 1, 'two accounts show one provider select');
+  const select = selects[0];
+  assert.equal(select.props.label, 'Provedor');
+  assert.equal(select.props.value, 'command-code');
+  assert.deepEqual(select.props.options, [
+    { value: 'command-code', label: 'Command Code' },
+    { value: 'second', label: 'Second Provider' },
+  ]);
+  assert.equal(select.props.placeholder, 'Escolha um provedor');
+  assert.equal(select.props.searchLabel, 'Buscar provedores');
+  assert.equal(select.props.emptyMessage, 'Nenhum provedor encontrado');
+  assert.equal(select.props.clearLabel, 'Limpar busca');
+  assert.equal(typeof select.props.onChange, 'function');
+
+  select.props.onChange('second');
+  tree = harness.rerender();
+  assert.equal(storage.get('token-usage:account'), 'second');
+  const updated = walk(tree, (node) => node.type?.name === 'SearchableSelect')[0];
+  assert.equal(updated.props.value, 'second');
+
   const source = fs.readFileSync(new URL('../client.js', import.meta.url), 'utf8');
-  const gate = source.slice(source.indexOf('accounts.length > 1'), source.indexOf('accounts.length > 1') + 400);
-  assert.ok(gate.includes('value: account?.id'), 'the picker takes the account on screen');
-  assert.ok(gate.includes('onChange: chooseAccount'), 'picking one switches the page');
-  // Rendering it unconditionally would add a dead control to every install.
-  const header = source.slice(source.indexOf('const rightGroup'), source.indexOf('return h(\n        \'section\''));
-  assert.equal(header.split('h(Picker,').length - 1, 2, 'two pickers: provider and language');
+  assert.ok(source.includes('data-searchable-select'));
+  assert.ok(source.includes('search: {'));
+  assert.ok(source.includes('token-usage:account'));
+  assert.ok(!source.includes("h('button'"));
+  assert.ok(!source.includes('rgba('));
+  harness.unmount();
 });
 
+test('the period control is native segmented tabs with a matching tabpanel', async () => {
+  const { exports, harness, primitives } = await loadClient();
+  const { ctx, registrations } = fakeContext({ active: 'pt' });
+  exports.apply(ctx, { refreshSeconds: 60 });
+  const panel = findRegistration(registrations, 'main');
+  const t = ctx.locale.bind('token-usage');
+  let tree = renderSlot(harness, panel, t, { initialData: fixturePayload() });
+
+  const tabs = findAllByType(tree, primitives.SegmentedTabs);
+  assert.equal(tabs.length, 1);
+  const periodTabs = tabs[0];
+  assert.equal(periodTabs.props.label, 'Período');
+  assert.equal(periodTabs.props.value, 'cycle');
+  assert.deepEqual(
+    periodTabs.props.items.map((item) => item.label),
+    ['Hoje', 'Últimos 7 dias', 'Ciclo', 'Tudo'],
+  );
+  for (const item of periodTabs.props.items) {
+    assert.equal(typeof item.id, 'string');
+    assert.equal(typeof item.panelId, 'string');
+    assert.ok(item.id.length > 0 && item.panelId.length > 0);
+  }
+  let tabpanel = findFirst(tree, (node) => node.props?.role === 'tabpanel');
+  assert.equal(tabpanel.props.id, 'token-usage-period-panel-cycle');
+  assert.equal(tabpanel.props['aria-labelledby'], 'token-usage-period-tab-cycle');
+
+  const chart = renderChild(tree, 'DayChart');
+  const dayBars = walk(chart, (node) => node.props?.['data-day'] !== undefined);
+  assert.equal(dayBars.length, 1);
+  assert.equal(dayBars[0].type, primitives.Button, 'day bars use the native Button');
+  assert.equal(dayBars[0].props['aria-pressed'], false);
+  assert.equal(dayBars[0].props.title.replace(/\u00a0/g, ' '), 'ter., 15/12: US$ 2,00 · 2 mil tokens');
+
+  periodTabs.props.onChange('today');
+  tree = harness.rerender();
+  const activeTabs = findAllByType(tree, primitives.SegmentedTabs)[0];
+  assert.equal(activeTabs.props.value, 'today');
+  tabpanel = findFirst(tree, (node) => node.props?.role === 'tabpanel');
+  assert.equal(tabpanel.props.id, 'token-usage-period-panel-today');
+  assert.equal(tabpanel.props['aria-labelledby'], 'token-usage-period-tab-today');
+  harness.unmount();
+});
+
+test('the panel formats money and days with the active host locale', async () => {
+  const { exports, harness } = await loadClient();
+  const { ctx, registrations, state } = fakeContext({ active: 'pt' });
+  exports.apply(ctx, { refreshSeconds: 60 });
+  const panel = findRegistration(registrations, 'main');
+  const t = ctx.locale.bind('token-usage');
+
+  state.active = 'pt';
+  let tree = renderSlot(harness, panel, t, { initialData: fixturePayload() });
+  assert.ok(textOf(tree).includes('US$ 10,00'), 'pt formats USD as US$ 10,00');
+  let chart = renderChild(tree, 'DayChart');
+  assert.ok(textOf(chart).includes('15/12'), 'pt formats the day as 15/12');
+
+  state.active = 'en';
+  tree = harness.rerender();
+  assert.ok(textOf(tree).includes('$10.00'), 'en formats USD as $10.00');
+  chart = renderChild(tree, 'DayChart');
+  assert.ok(textOf(chart).includes('12/15'), 'en formats the day as 12/15');
+  assert.ok(!textOf(tree).includes('US$'));
+  harness.unmount();
+});
+
+test('the settings page is registered at bundle level and reads configForms', async () => {
+  const { exports, harness, primitives } = await loadClient();
+  const form = fakeForm();
+  const getCalls = [];
+  const configForms = {
+    get(namespace) {
+      getCalls.push(namespace);
+      return form;
+    },
+  };
+  const { ctx, registrations } = fakeContext({ active: 'pt', configForms });
+  exports.apply(ctx, { refreshSeconds: 60 });
+  const settings = findRegistration(registrations, 'plugins.bundle.config');
+  assert.equal(settings.options.key, '@kara/dsh-token-usage');
+  const t = ctx.locale.bind('token-usage');
+  let tree = renderSlot(harness, settings, t, { view: 'page' });
+  harness.flushEffects();
+  tree = harness.rerender();
+
+  assert.equal(tree.props['data-plugin-settings'], true, 'the settings root carries the marker');
+  assert.ok(getCalls.includes('token-usage'), 'reads the token-usage namespace');
+  assert.ok(form.getSnapshotCalls > 0);
+  assert.equal(form.subscribeCalls, 1);
+
+  const tabs = findAllByType(tree, primitives.SegmentedTabs);
+  assert.equal(tabs.length, 1, 'settings use one SegmentedTabs control');
+  assert.equal(tabs[0].props.label, 'Categorias das configurações');
+  assert.equal(tabs[0].props.value, 'general');
+  assert.deepEqual(
+    tabs[0].props.items.map((item) => ({ value: item.value, label: item.label, id: item.id, panelId: item.panelId })),
+    [
+      {
+        value: 'general',
+        label: 'Geral',
+        id: 'token-usage-settings-tab-general',
+        panelId: 'token-usage-settings-panel-general',
+      },
+      {
+        value: 'remote',
+        label: 'Remoto',
+        id: 'token-usage-settings-tab-remote',
+        panelId: 'token-usage-settings-panel-remote',
+      },
+    ],
+  );
+
+  const generalPanel = findFirst(tree, (node) => node.props?.role === 'tabpanel');
+  assert.equal(generalPanel.props.id, 'token-usage-settings-panel-general');
+  assert.equal(generalPanel.props['aria-labelledby'], 'token-usage-settings-tab-general');
+
+  const generalInputs = findAllByType(generalPanel, primitives.Input);
+  assert.equal(generalInputs.length, 2);
+  const timeZone = generalInputs.find((input) => input.props.id === 'token-usage-setting-time-zone');
+  const refresh = generalInputs.find((input) => input.props.id === 'token-usage-setting-refresh-seconds');
+  assert.ok(timeZone && refresh);
+  assert.equal(timeZone.props.type, 'text');
+  assert.equal(timeZone.props.value, 'America/Sao_Paulo');
+  assert.equal(refresh.props.type, 'number');
+  assert.equal(refresh.props.value, '60');
+  assert.equal(refresh.props.min, 10);
+  assert.equal(refresh.props.max, 3600);
+  assert.equal(findAllByType(generalPanel, primitives.Switch).length, 0);
+  const labels = walk(generalPanel, (node) => node.type === 'label').map((label) => textOf(label));
+  assert.ok(labels.includes('Fuso horário'));
+  assert.ok(labels.includes('Intervalo de atualização (segundos)'));
+  assert.ok(textOf(tree).includes('Contas, dataDir, remote.credential e remote.baseURL'), 'YAML-only copy is shown');
+
+  // Editing stays staged across tab switches until Save.
+  timeZone.props.onChange({ target: { value: 'Europe/Madrid' } });
+  tree = harness.rerender();
+  assert.ok(textOf(tree).includes('Mudanças não salvas'));
+  tabs[0].props.onChange('remote');
+  tree = harness.rerender();
+  const remoteTabs = findAllByType(tree, primitives.SegmentedTabs)[0];
+  assert.equal(remoteTabs.props.value, 'remote');
+  let panel = findFirst(tree, (node) => node.props?.role === 'tabpanel');
+  assert.equal(panel.props.id, 'token-usage-settings-panel-remote');
+  assert.equal(panel.props['aria-labelledby'], 'token-usage-settings-tab-remote');
+
+  const remoteInputs = findAllByType(panel, primitives.Input);
+  assert.equal(remoteInputs.length, 3);
+  assert.deepEqual(
+    remoteInputs.map((input) => input.props.id),
+    [
+      'token-usage-setting-remote-timeout',
+      'token-usage-setting-remote-cache',
+      'token-usage-setting-cycles-kept',
+    ],
+  );
+  assert.deepEqual(remoteInputs.map((input) => input.props.value), ['8000', '60', '24']);
+  const switches = findAllByType(panel, primitives.Switch);
+  assert.equal(switches.length, 2);
+  assert.deepEqual(switches.map((item) => item.props.label), [
+    'Ler da API do provedor',
+    'Guardar histórico de créditos',
+  ]);
+  assert.deepEqual(switches.map((item) => item.props.checked), [true, true]);
+
+  remoteTabs.props.onChange('general');
+  tree = harness.rerender();
+  panel = findFirst(tree, (node) => node.props?.role === 'tabpanel');
+  const stagedTimeZone = findAllByType(panel, primitives.Input).find(
+    (input) => input.props.id === 'token-usage-setting-time-zone',
+  );
+  assert.equal(stagedTimeZone.props.value, 'Europe/Madrid', 'switching tabs keeps the draft');
+
+  const saveButton = findFirst(tree, (node) => node.props?.['data-settings-save'] === true);
+  assert.equal(saveButton.type, primitives.Button);
+  assert.equal(saveButton.props.disabled, false);
+  await saveButton.props.onClick();
+  tree = harness.rerender();
+  assert.equal(form.mutations.length, 1);
+  assert.deepEqual(form.mutations[0].ops, [{ op: 'set', path: ['timeZone'], value: 'Europe/Madrid' }]);
+  assert.equal(form.mutations[0].revision, 4, 'the save uses the revision read with the draft');
+  assert.ok(textOf(tree).includes('Salvo'));
+
+  // Restore drops staged edits and keeps the current Host revision.
+  const refreshAfterSave = findAllByType(tree, primitives.Input).find(
+    (input) => input.props.id === 'token-usage-setting-refresh-seconds',
+  );
+  refreshAfterSave.props.onChange({ target: { value: '120' } });
+  tree = harness.rerender();
+  assert.ok(textOf(tree).includes('Mudanças não salvas'));
+  const restoreButton = findFirst(tree, (node) => node.props?.['data-settings-restore'] === true);
+  restoreButton.props.onClick();
+  tree = harness.rerender();
+  const restored = findAllByType(tree, primitives.Input).find(
+    (input) => input.props.id === 'token-usage-setting-refresh-seconds',
+  );
+  assert.equal(restored.props.value, '60');
+  assert.equal(form.mutations.length, 1);
+
+  // Invalid numbers block Save and show the localized error.
+  restored.props.onChange({ target: { value: '5' } });
+  tree = harness.rerender();
+  assert.ok(textOf(tree).includes('Confira os valores'));
+  const blocked = findFirst(tree, (node) => node.props?.['data-settings-save'] === true);
+  assert.equal(blocked.props.disabled, true);
+  harness.unmount();
+});
+
+test('settings save writes nested remote fields with the current revision', async () => {
+  const { exports, harness, primitives } = await loadClient();
+  const form = fakeForm();
+  const { ctx, registrations } = fakeContext({ active: 'en', configForms: { get: () => form } });
+  exports.apply(ctx, {});
+  const settings = findRegistration(registrations, 'plugins.bundle.config');
+  const t = ctx.locale.bind('token-usage');
+  let tree = renderSlot(harness, settings, t, { view: 'page' });
+  harness.flushEffects();
+  tree = harness.rerender();
+
+  findAllByType(tree, primitives.SegmentedTabs)[0].props.onChange('remote');
+  tree = harness.rerender();
+  const panel = findFirst(tree, (node) => node.props?.role === 'tabpanel');
+  const switches = findAllByType(panel, primitives.Switch);
+  switches[0].props.onChange(false);
+  const timeout = findAllByType(panel, primitives.Input).find(
+    (input) => input.props.id === 'token-usage-setting-remote-timeout',
+  );
+  timeout.props.onChange({ target: { value: '9000' } });
+  tree = harness.rerender();
+  const save = findFirst(tree, (node) => node.props?.['data-settings-save'] === true);
+  await save.props.onClick();
+  tree = harness.rerender();
+
+  assert.equal(form.mutations.length, 1);
+  assert.deepEqual(form.mutations[0].ops, [
+    { op: 'set', path: ['remote', 'enabled'], value: false },
+    { op: 'set', path: ['remote', 'timeoutMs'], value: 9000 },
+  ]);
+  assert.equal(form.mutations[0].revision, 4);
+  assert.equal(
+    form.getSnapshot().value.remote.credential,
+    '',
+    'credential stays out of the form and is not overwritten',
+  );
+  harness.unmount();
+});
+
+test('the settings page shows localized unavailable and read-only states', async () => {
+  const { exports, harness, primitives } = await loadClient();
+  const { ctx, registrations } = fakeContext({ active: 'pt' });
+  exports.apply(ctx, {});
+  const settings = findRegistration(registrations, 'plugins.bundle.config');
+  const t = ctx.locale.bind('token-usage');
+  let tree = renderSlot(harness, settings, t, { view: 'page' });
+  tree = harness.rerender();
+  assert.equal(tree.props['data-plugin-settings'], true);
+  assert.ok(textOf(tree).includes('As configurações estão indisponíveis'));
+  assert.equal(findAllByType(tree, primitives.SegmentedTabs).length, 0);
+
+  const { exports: exports2, harness: harness2 } = await loadClient();
+  const readOnlyForm = fakeForm(settingsSnapshot({ writable: false }));
+  const second = fakeContext({ active: 'en', configForms: { get: () => readOnlyForm } });
+  exports2.apply(second.ctx, {});
+  const settings2 = findRegistration(second.registrations, 'plugins.bundle.config');
+  const t2 = second.ctx.locale.bind('token-usage');
+  harness2.render(settings2.component, { ...settings2.options.inject(), t: t2, view: 'page' });
+  harness2.flushEffects();
+  const readOnlyTree = harness2.rerender();
+  assert.ok(textOf(readOnlyTree).includes('The Host configuration is read-only.'));
+  const disabledInputs = findAllByType(readOnlyTree, primitives.Input);
+  assert.ok(disabledInputs.every((input) => input.props.disabled === true));
+  const disabledSave = findFirst(readOnlyTree, (node) => node.props?.['data-settings-save'] === true);
+  assert.equal(disabledSave.props.disabled, true);
+  harness2.unmount();
+  harness.unmount();
+});
