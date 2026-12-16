@@ -345,6 +345,15 @@ function settingsSnapshot(overrides = {}) {
         creditsHistory: true,
         cyclesKept: 24,
       },
+      panels: {
+        windows: true,
+        periods: true,
+        purchased: true,
+        moat: true,
+        daily: true,
+        models: true,
+        cycles: true,
+      },
       accounts: [],
     },
     base: undefined,
@@ -716,6 +725,12 @@ test('the settings page is registered at bundle level and reads configForms', as
         id: 'token-usage-settings-tab-remote',
         panelId: 'token-usage-settings-panel-remote',
       },
+      {
+        value: 'panels',
+        label: 'Painéis',
+        id: 'token-usage-settings-tab-panels',
+        panelId: 'token-usage-settings-panel-panels',
+      },
     ],
   );
 
@@ -850,6 +865,145 @@ test('settings save writes nested remote fields with the current revision', asyn
     '',
     'credential stays out of the form and is not overwritten',
   );
+  harness.unmount();
+});
+
+test('the settings Panels tab edits visibility switches', async () => {
+  const { exports, harness, primitives } = await loadClient();
+  const form = fakeForm();
+  const { ctx, registrations } = fakeContext({ active: 'en', configForms: { get: () => form } });
+  exports.apply(ctx, {});
+  const settings = findRegistration(registrations, 'plugins.bundle.config');
+  const t = ctx.locale.bind('token-usage');
+  let tree = renderSlot(harness, settings, t, { view: 'page' });
+  harness.flushEffects();
+  tree = harness.rerender();
+
+  findAllByType(tree, primitives.SegmentedTabs)[0].props.onChange('panels');
+  tree = harness.rerender();
+  const panel = findFirst(tree, (node) => node.props?.role === 'tabpanel');
+  assert.equal(panel.props.id, 'token-usage-settings-panel-panels');
+  assert.equal(panel.props['aria-labelledby'], 'token-usage-settings-tab-panels');
+
+  const switches = findAllByType(panel, primitives.Switch);
+  assert.equal(switches.length, 7);
+  assert.deepEqual(switches.map((item) => item.props.label), [
+    'Quota windows',
+    'Period totals',
+    'Purchased credit',
+    'MOAT membership',
+    '30-day series',
+    'Model table',
+    'Cycle history',
+  ]);
+  assert.ok(switches.every((item) => item.props.checked === true), 'all panels start visible');
+
+  switches[4].props.onChange(false);
+  tree = harness.rerender();
+  const save = findFirst(tree, (node) => node.props?.['data-settings-save'] === true);
+  await save.props.onClick();
+  tree = harness.rerender();
+  assert.equal(form.mutations.length, 1);
+  assert.deepEqual(form.mutations[0].ops, [{ op: 'set', path: ['panels', 'daily'], value: false }]);
+  assert.equal(form.getSnapshot().value.panels.daily, false);
+  harness.unmount();
+});
+
+test('the panel hides and restores sections from the configForms panel switches', async () => {
+  const { exports, harness, primitives } = await loadClient();
+  const form = fakeForm();
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => ({ ok: false, status: 503 });
+  try {
+    const { ctx, registrations } = fakeContext({ active: 'en', configForms: { get: () => form } });
+    exports.apply(ctx, {});
+    const panel = findRegistration(registrations, 'main');
+    const t = ctx.locale.bind('token-usage');
+    const injected = panel.options.inject();
+    assert.equal(typeof injected.getConfigForm, 'function');
+
+    const account = fixtureAccount('command-code', 'Command Code');
+    account.moat = {
+      membership: { label: 'MOAT', perMonthUsd: 5 },
+      estimate: { savedUsd: 1, calls: 2, listUsd: 5, memberUsd: 4, savedShare: 0.2, models: ['deepseek/deepseek-v4.1-flash'] },
+      applied: 'unavailable',
+    };
+    account.cycles = [
+      {
+        accountId: 'command-code',
+        start: Date.now() - 86_400_000,
+        end: Date.now(),
+        spend: { monthly: 5, purchased: 1 },
+        balances: { purchasedRemaining: 2 },
+      },
+    ];
+
+    let tree = renderSlot(harness, panel, t, { initialData: fixturePayload([account]) });
+    const panelsOf = (node) => {
+      const ids = walk(node, (item) => typeof item.props?.['data-panel'] === 'string').map((item) => item.props['data-panel']);
+      for (const [id, name] of [
+        ['purchased', 'PurchasedCard'],
+        ['moat', 'MoatCard'],
+        ['cycles', 'CyclesSection'],
+      ]) {
+        if (findFirst(node, (item) => item.type?.name === name)) ids.push(id);
+      }
+      return ids;
+    };
+    assert.deepEqual(panelsOf(tree).sort(), ['cycles', 'daily', 'moat', 'models', 'periods', 'purchased', 'windows']);
+    harness.flushEffects();
+
+    const withoutDaily = structuredClone(form.getSnapshot());
+    withoutDaily.value.panels.daily = false;
+    form.push(withoutDaily);
+    tree = harness.rerender();
+    assert.deepEqual(panelsOf(tree).sort(), ['cycles', 'moat', 'models', 'periods', 'purchased', 'windows']);
+    assert.equal(walk(tree, (item) => item.props?.['data-day'] !== undefined).length, 0);
+
+    const allHidden = structuredClone(form.getSnapshot());
+    for (const id of ['windows', 'periods', 'purchased', 'moat', 'daily', 'models', 'cycles']) allHidden.value.panels[id] = false;
+    form.push(allHidden);
+    tree = harness.rerender();
+    assert.equal(panelsOf(tree).length, 0);
+    assert.ok(textOf(tree).includes('All panels are hidden. Open settings to show them again.'));
+    assert.ok(
+      findFirst(tree, (item) => item.props?.['data-plugin-settings-shortcut'] === true),
+      'the settings gear stays visible when every panel is hidden',
+    );
+
+    const restored = structuredClone(form.getSnapshot());
+    restored.value.panels.windows = true;
+    form.push(restored);
+    tree = harness.rerender();
+    assert.deepEqual(panelsOf(tree), ['windows']);
+    harness.unmount();
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test('the MOAT card is exclusive to the Command Code account', async () => {
+  const { exports, harness } = await loadClient();
+  const { ctx, registrations } = fakeContext({ active: 'en' });
+  exports.apply(ctx, {});
+  const panel = findRegistration(registrations, 'main');
+  const t = ctx.locale.bind('token-usage');
+  const account = fixtureAccount('opencode-go', 'OpenCode Go');
+  account.adapter = 'opencode-go';
+  account.moat = {
+    membership: { label: 'MOAT', perMonthUsd: 5 },
+    estimate: { savedUsd: 1, calls: 1, listUsd: 5, memberUsd: 4, savedShare: 0.2, models: ['m'] },
+    applied: 'unavailable',
+  };
+  const tree = renderSlot(harness, panel, t, { initialData: fixturePayload([account]) });
+  const card = findFirst(tree, (node) => node.type?.name === 'MoatCard');
+  assert.ok(card);
+  assert.equal(card.type(card.props), null, 'a non-Command-Code account gets no MOAT card');
+  const commandCode = card.type({
+    ...card.props,
+    account: { ...account, adapter: 'command-code' },
+  });
+  assert.equal(commandCode.props['data-panel'], 'moat');
   harness.unmount();
 });
 
