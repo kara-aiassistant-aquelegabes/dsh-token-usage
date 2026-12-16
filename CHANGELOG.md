@@ -4,6 +4,37 @@ Every release is an annotated tag `v<version>` with a GitHub Release whose notes
 come from the matching section of this file. The profile pins
 `github:owner/repo#v<version>`, so the running code is always a named release.
 
+## 1.5.0 — 2026-12-16
+
+OpenCode Go alongside Command Code, with percentage quota meters.
+
+- **OpenCode Go account.** The `opencode-go` route is discovered by provider id
+  even when DSH has no `baseURL` for it, and a route with the official host and
+  path is recognized too. A plain OpenCode route is not mistaken for the Go
+  plan. Manual accounts receive the adapter defaults.
+- **Percentage quota.** The adapter reads
+  `GET https://opencode.ai/inference/go/v1/usage` and maps `rolling`, `weekly`
+  and `monthly` to the 5-hour, week and cycle cards with reset time and the
+  `rate-limited` state. Percentage plans never fabricate dollar windows, and
+  the meters show percentages, not dollar amounts.
+- **Local breakdown.** Calls through the DSH `opencode-go` route join the local
+  index. Their dollar value is an estimate from the public Go token prices and
+  is labelled as one. The meters remain visible when the account has no DSH
+  calls yet and the local breakdown shows a localized empty message.
+- **Account-scoped warnings.** A failed or stale remote reading travels in the
+  affected account's notes instead of a global summary note, and a last good
+  reading keeps its stale status on that account only. Percentage plans do not
+  write zero entries into the credit history.
+- **Payload.** Windows carry `unit` (`usd` or `percent`). Dollar windows keep
+  `usedUsd` and `capUsd`; percent windows carry `usedPercent` and `capPercent`.
+  Account views include `quotaUnit`. The bundled client is the only consumer.
+- **OpenCode Go price profile.** `pricing/opencode-go.json` is generated from
+  the public Go model list by `scripts/build-opencode-pricing.mjs`. Models with
+  cache-write TTLs or non-chat types stay unpriced and are listed in `skipped`.
+- **Attribution and tests.** The host port preserves Markus AI Assistant as the
+  author of the feature commit. Added adapter, discovery, summary, remote,
+  client and pricing tests, including the Node 22 timeout loop fix.
+
 ## 1.4.0 — 2026-12-16
 
 - **Panel visibility.** The bundle settings page gains a Panels tab with seven
