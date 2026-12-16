@@ -4,6 +4,15 @@ Every release is an annotated tag `v<version>` with a GitHub Release whose notes
 come from the matching section of this file. The profile pins
 `github:owner/repo#v<version>`, so the running code is always a named release.
 
+## 1.3.1 — 2026-12-16
+
+- **Settings namespace fix.** The fields exposed by the bundle settings page
+  (`timeZone`, `refreshSeconds`, `remote.enabled`, `remote.timeoutMs`,
+  `remote.cacheSeconds`, `remote.creditsHistory`, `remote.cyclesKept`) are now
+  marked volatile in the Host Config schema. DSH only exposes volatile fields
+  through `configForms`, so without this the page reported the namespace as
+  unavailable. Added a regression test covering the volatile declarations.
+
 ## 1.3.0 — 2026-12-16
 
 Bundle settings page, host-locale UI and native controls.
