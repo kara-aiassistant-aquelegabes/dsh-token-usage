@@ -2420,11 +2420,15 @@ window.__ModuleLoader__.load({
             name: 'main',
             key: PANEL_ID,
             locale: NS,
-            inject: () => ({
-              refreshSeconds: Number(config?.refreshSeconds) || 60,
-              openSettings: () => openPluginSettings(ctx, PACKAGE_NAME),
-              getLocale: () => activeLocaleOf(ctx),
-            }),
+            inject: () => {
+              const refresh = config?.refreshSeconds;
+              const refreshValue = refresh !== null && typeof refresh === 'object' && typeof refresh.get === 'function' ? refresh.get() : refresh;
+              return {
+                refreshSeconds: Number(refreshValue) || 60,
+                openSettings: () => openPluginSettings(ctx, PACKAGE_NAME),
+                getLocale: () => activeLocaleOf(ctx),
+              };
+            },
           },
           Panel,
         ),
