@@ -1,6 +1,6 @@
 {
   "name": "@kara/dsh-token-usage",
-  "version": "1.3.2",
+  "version": "1.5.1",
   "description": "Token usage and spend panel for Command Code and OpenCode Go plans in DeepSeek Harness: provider quota, credits and percentages, a daily and per-model breakdown, and one view per discovered provider.",
   "type": "module",
   "main": "lib/index.js",
