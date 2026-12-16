@@ -112,10 +112,17 @@ test('a timeout becomes an explicit timeout error', async () => {
       options.signal.addEventListener('abort', () => reject(Object.assign(new Error('aborted'), { name: 'TimeoutError' })));
     });
   };
-  await assert.rejects(
-    () => read({ apiKey: 'x', fetchImpl, timeoutMs: 20 }),
-    (error) => error instanceof RemoteError && error.code === 'timeout',
-  );
+  // `AbortSignal.timeout` holds an unref'd timer, which lets Node 22 cancel the
+  // test before the deadline when nothing else keeps the loop alive.
+  const keepAlive = setInterval(() => {}, 1000);
+  try {
+    await assert.rejects(
+      () => read({ apiKey: 'x', fetchImpl, timeoutMs: 20 }),
+      (error) => error instanceof RemoteError && error.code === 'timeout',
+    );
+  } finally {
+    clearInterval(keepAlive);
+  }
 });
 
 test('invalid JSON becomes a parse error', async () => {
