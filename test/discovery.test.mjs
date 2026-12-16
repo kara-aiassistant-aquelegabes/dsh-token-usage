@@ -34,6 +34,7 @@ test('discovery groups the Command Code routes into one account', () => {
   assert.equal(account.id, 'command-code');
   assert.equal(account.adapter, 'command-code');
   assert.equal(account.pricing, 'command-code');
+  assert.equal(account.quotaUnit, 'usd');
   assert.equal(account.apiKeyEnv, 'COMMAND_CODE_GOAT_API_KEY');
   assert.equal(account.baseURL, 'https://api.commandcode.ai');
   assert.deepEqual(account.providers, ['command-code-goat', 'command-code-goat-claude']);
@@ -71,4 +72,134 @@ test('a loader that throws is treated as absent', () => {
 
 test('the context loader property works without get', () => {
   assert.equal(discoverFromLoader({ loader }).length, 1);
+});
+
+const twoProviders = {
+  entries: () => [
+    {
+      options: {
+        name: '@deepseek-ai/dsh-llm-pi-ai',
+        config: {
+          providers: {
+            'command-code-goat': {
+              baseURL: 'https://api.commandcode.ai/provider/v1',
+              apiKeyEnv: 'COMMAND_CODE_GOAT_API_KEY',
+            },
+            'opencode-go': { apiKeyEnv: 'OPENCODE_GO_API_KEY' },
+          },
+        },
+      },
+    },
+  ],
+};
+
+test('the OpenCode route is discovered by provider id even without a base URL', () => {
+  const ctx = { get: () => twoProviders };
+  const accounts = discoverFromLoader(ctx);
+  assert.equal(accounts.length, 2);
+  const opencode = accounts.find((account) => account.adapter === 'opencode-go');
+  assert.ok(opencode, 'the OpenCode account was discovered');
+  assert.equal(opencode.id, 'opencode-go');
+  assert.equal(opencode.displayName, 'OpenCode Go');
+  assert.equal(opencode.pricing, 'opencode-go');
+  assert.equal(opencode.quotaUnit, 'percent');
+  assert.equal(opencode.apiKeyEnv, 'OPENCODE_GO_API_KEY');
+  assert.equal(opencode.baseURL, 'https://opencode.ai');
+  assert.deepEqual(opencode.providers, ['opencode-go']);
+});
+
+test('an OpenCode route with a host base URL is recognized and uses the official origin', () => {
+  const ctx = {
+    get: () => ({
+      entries: () => [
+        {
+          options: {
+            config: {
+              providers: {
+                'my-go-route': {
+                  baseURL: 'https://opencode.ai/inference/go/openai/v1',
+                  apiKeyEnv: 'MY_KEY',
+                },
+              },
+            },
+          },
+        },
+      ],
+    }),
+  };
+  const [account] = discoverFromLoader(ctx);
+  assert.equal(account.adapter, 'opencode-go');
+  assert.equal(account.apiKeyEnv, 'MY_KEY');
+  assert.equal(account.baseURL, 'https://opencode.ai');
+  assert.deepEqual(account.providers, ['my-go-route']);
+});
+
+test('a plain OpenCode route is not mistaken for the Go plan', () => {
+  const ctx = {
+    get: () => ({
+      entries: () => [
+        {
+          options: {
+            config: {
+              providers: {
+                opencode: { baseURL: 'https://opencode.ai/zen/v1', apiKeyEnv: 'OPENCODE_API_KEY' },
+              },
+            },
+          },
+        },
+      ],
+    }),
+  };
+  assert.deepEqual(discoverFromLoader(ctx), []);
+});
+
+test('the OpenCode route uses the provider credential default when the route names none', () => {
+  const ctx = {
+    get: () => ({
+      entries: () => [{ options: { config: { providers: { 'opencode-go': {} } } } }],
+    }),
+  };
+  const [account] = discoverFromLoader(ctx);
+  assert.equal(account.apiKeyEnv, 'OPENCODE_API_KEY');
+});
+
+test('a manually declared adapter account receives the adapter defaults', () => {
+  const accounts = discoverAccounts({}, {
+    accounts: [{ id: 'my-opencode', adapter: 'opencode-go', providers: ['opencode-go'] }],
+  });
+  const [account] = accounts;
+  assert.equal(account.displayName, 'OpenCode Go');
+  assert.equal(account.pricing, 'opencode-go');
+  assert.equal(account.quotaUnit, 'percent');
+  assert.equal(account.baseURL, 'https://opencode.ai');
+  assert.equal(account.apiKeyEnv, 'OPENCODE_API_KEY');
+  assert.deepEqual(account.providers, ['opencode-go']);
+  assert.deepEqual(account.fallbackCaps, {});
+});
+
+test('a manual account overrides only the fields it really sets', () => {
+  const accounts = discoverAccounts(
+    { get: () => twoProviders },
+    {
+      accounts: [
+        {
+          id: 'opencode-custom',
+          adapter: 'opencode-go',
+          displayName: '',
+          pricing: '',
+          apiKeyEnv: '',
+          baseURL: '',
+          providers: ['opencode-go'],
+          plan: 'go',
+        },
+      ],
+    },
+  );
+  const [account] = accounts;
+  assert.equal(account.id, 'opencode-custom');
+  assert.equal(account.displayName, 'OpenCode Go');
+  assert.equal(account.pricing, 'opencode-go');
+  assert.equal(account.apiKeyEnv, 'OPENCODE_GO_API_KEY');
+  assert.equal(account.plan, 'go');
+  assert.equal(account.quotaUnit, 'percent');
 });

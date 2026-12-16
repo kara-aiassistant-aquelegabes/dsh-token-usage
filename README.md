@@ -1,26 +1,30 @@
 # Token Usage for DSH
 
 Panel for DeepSeek Harness (DSH) that shows token usage and spend for a Command
-Code plan: the 5-hour window, the weekly window, the billing cycle, a 30-day
-series and a per-model breakdown.
+Code plan and an OpenCode Go plan: the 5-hour window, the weekly window, the
+billing cycle, a 30-day series and a per-model breakdown.
 
 It has two data sources:
 
 - the durable DSH session log, which records the provider-reported token usage of
   every model call, for every route;
-- the provider account API that the official Command Code CLI uses, which
-  reports the real quota, reset times and credited spend.
+- the provider account API: the routes used by the Command Code CLI report
+  dollar quota, reset times and credited spend; the documented OpenCode Go
+  route reports the percentage used in each window and its reset time.
 
-The panel uses the provider numbers for money and quota, and the local log for
-the per-day and per-model breakdown. When the provider API is unreachable, the
-last good reading stays visible and the breakdown keeps working.
+The panel uses the provider numbers for quota and, when the provider reports
+money, for spend. The local log drives the per-day and per-model breakdown.
+OpenCode Go has no dollar spend route: its three meters are provider
+percentages, while the dollar value of its local breakdown is an estimate at
+the published Go token prices. When a provider API is unreachable, the last
+good reading stays visible and the breakdown keeps working.
 
 ## Requirements
 
 - DSH 0.3.x with the `web` profile (the bundle settings page uses the
   `plugins.bundle.config` slot).
-- A Command Code provider configured in DSH, with one or more routes whose base
-  URL points at `api.commandcode.ai`.
+- At least one supported provider configured in DSH: Command Code routes whose
+  base URL points at `api.commandcode.ai`, or the `opencode-go` route.
 - Node 20 or newer (DSH already ships it).
 - `pnpm` for the bundle installer (DSH's plugin manager uses it).
 
@@ -43,9 +47,12 @@ restart. Client edits need a page reload.
 ## Configuration
 
 Nothing is required. On mount the Host reads the live DSH provider configuration
-and groups every route whose base URL belongs to a known adapter into one
-account. The credential name comes from that route's `apiKeyEnv`, so the plugin
-never owns a key name, a route list or a provider URL.
+and groups every supported route into one account per adapter. A route is
+recognized by its base URL or by a known provider id; `opencode-go` is
+recognized even when the route has no `baseURL`, as in the built-in DSH
+provider. The credential name comes from that route's `apiKeyEnv` (with
+`OPENCODE_API_KEY` as the OpenCode fallback), so the plugin never owns a route
+list or a key value.
 
 The row below the bundle can stay empty:
 
@@ -136,6 +143,21 @@ rest still come from discovery:
 
 `fallbackCaps` is only for the case where the remote API never answered and the
 last good snapshot is gone. With a snapshot, the panel uses the provider caps.
+They are dollar ceilings and have no meaning for the OpenCode Go percentage
+meters.
+
+An OpenCode Go override follows the same shape, without `fallbackCaps`:
+
+```yaml
+    accounts:
+      - id: opencode-go
+        displayName: OpenCode Go
+        adapter: opencode-go
+        pricing: opencode-go
+        providers: [opencode-go]
+        apiKeyEnv: OPENCODE_GO_API_KEY
+        baseURL: https://opencode.ai
+```
 
 ## Picking a day
 
@@ -196,6 +218,40 @@ without notice. The adapter is isolated, keeps the last good response, marks it
 stale and falls back to the local estimate when a read fails. Set
 `remote.enabled: false` to stay local only.
 
+OpenCode Go uses its documented usage route with the same key used for
+inference:
+
+```
+GET https://opencode.ai/inference/go/v1/usage
+```
+
+The response has three meters: `rolling` (the 5-hour window), `weekly` and
+`monthly`. Each carries a percentage, a status (`ok` or `rate-limited`) and a
+reset time. The route identifies the client by its `User-Agent`; the adapter
+sends `dsh-token-usage`, because generic HTTP clients are refused.
+
+The adapter keeps the last good percentage reading in the same per-account
+cache as the other provider. A failed refresh marks it stale and reports the
+failure on that account only. OpenCode Go has no credit balance to put in the
+Command Code credit history, so its readings are not written there.
+
+## OpenCode Go
+
+The three OpenCode Go meters are official provider percentages. They cover all
+usage on the plan, including calls made outside DSH. The monthly cycle shown in
+the header starts one calendar month before the reset reported by the provider.
+
+Calls made through the DSH route `opencode-go` form the local breakdown: tokens,
+requests, days and models. Their dollar amount is an estimate from exact tokens
+and the public Go token prices, and is labelled as an estimate. OpenCode Go does
+not expose a dollar quota, plan name or credit balance on that route, so the
+panel does not invent them and does not show the Command Code credit or
+membership cards for this account.
+
+The meters remain visible when no DSH call has been recorded yet. In that case
+the page shows the official percentages and an empty local breakdown message
+instead of hiding the quota.
+
 ## Prices
 
 `pricing/command-code.json` is generated from the public model registry. Refresh
@@ -228,6 +284,22 @@ A build without either flag carries the previous MOAT section forward, so a
 regeneration never silently drops the member rates. The page is joined to the
 registry by model name, with an explicit alias table for the names that differ;
 a model the page lists and the profile cannot place fails the build.
+
+`pricing/opencode-go.json` is generated from the public Go model list at
+`https://opencode.ai/inference/go/v1/models`:
+
+```
+node scripts/build-opencode-pricing.mjs                  # fetch and write
+node scripts/build-opencode-pricing.mjs --check          # validate the local file, no network
+node scripts/build-opencode-pricing.mjs --check --fetch  # compare with the live list
+```
+
+The profile carries the same facts as the price profile above: rates per
+million tokens, context tiers and UTC peak windows. Models with more than one
+cache-write TTL are left unpriced and listed in `skipped`, because a DSH usage
+row has no TTL to choose the right rate; calls to them show the unpriced-model
+note instead of a guessed cost. A peak condition the profile cannot represent
+fails the build and names the model.
 
 The money in the meters and in the cycle card is the provider's. The per-model
 cost is an estimate: exact tokens multiplied by the profile. The panel shows
@@ -289,9 +361,10 @@ no picker and looks exactly as before. With two or more, a searchable
 with usage when the saved one is gone.
 
 Adding a provider is a Host change, not a client one: create
-`lib/adapters/<id>.js` exporting the same contract as `command-code.js`, register
-it in `lib/adapters/index.js`, and give it a price profile. Discovery, the picker
-and the route pick it up without touching `client.js`.
+`lib/adapters/<id>.js` exporting the same contract as `command-code.js` (plus
+the quota unit and matching provider ids), register it in
+`lib/adapters/index.js`, and give it a price profile. Discovery, the picker and
+the route pick it up without touching `client.js`.
 
 ## Privacy
 
@@ -305,6 +378,7 @@ credential never reaches the browser.
 ```
 npm test                 # unit tests, no network
 node scripts/verify.mjs  # manifest, resources, price profile, key leakage
+node scripts/build-opencode-pricing.mjs --check  # committed Go profile is valid
 node scripts/probe-remote.mjs   # provider read, normalized (needs a DSH key)
 node scripts/verify-data.mjs    # local logs against the provider summary
 ```

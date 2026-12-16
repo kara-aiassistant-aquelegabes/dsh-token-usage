@@ -167,3 +167,93 @@ test('a failing history hook never takes the reading down', async () => {
     globalThis.fetch = original;
   }
 });
+
+const goUsage = {
+  usage: {
+    rolling: { status: 'ok', percent: 30, resetsAt: '2026-12-16T03:51:55.769Z' },
+    weekly: { status: 'ok', percent: 20, resetsAt: '2026-12-21T00:00:00.000Z' },
+    monthly: { status: 'ok', percent: 10, resetsAt: '2027-01-15T22:32:22.000Z' },
+  },
+};
+
+const goConfig = (overrides = {}) => ({
+  timeZone: 'America/Sao_Paulo',
+  accounts: [
+    {
+      id: 'opencode-go',
+      adapter: 'opencode-go',
+      providers: ['opencode-go'],
+      baseURL: 'https://opencode.ai',
+      apiKeyEnv: 'OPENCODE_GO_API_KEY',
+    },
+  ],
+  remote: { enabled: true, credential: 'KEY', timeoutMs: 1000, cacheSeconds: 10, ...overrides },
+});
+
+test('a percentage account is read without entering the credit history', async () => {
+  const original = globalThis.fetch;
+  const calls = [];
+  globalThis.fetch = async (url) => {
+    calls.push(String(url));
+    return { status: 200, ok: true, async json() { return goUsage; } };
+  };
+  const seen = [];
+  try {
+    const source = createRemoteSource({
+      accounts: goConfig().accounts,
+      config: goConfig(),
+      store: fakeStore(),
+      resolveKey: async () => 'k',
+      onReading: (reading) => seen.push(reading),
+    });
+    const snapshot = await source.read();
+    assert.equal(snapshot.status, 'ok');
+    assert.equal(snapshot.accounts['opencode-go'].windows[0].unit, 'percent');
+    assert.equal(snapshot.accounts['opencode-go'].windows[0].usedPercent, 30);
+    assert.equal(seen.length, 0, 'no fake zero-credit cycle');
+    assert.equal(calls[0], 'https://opencode.ai/inference/go/v1/usage');
+  } finally {
+    globalThis.fetch = original;
+  }
+});
+
+test('two providers refresh together and one failure keeps the other reading', async () => {
+  const original = globalThis.fetch;
+  const seen = [];
+  globalThis.fetch = async (url) => {
+    const path = new URL(url).pathname;
+    if (path === '/inference/go/v1/usage') {
+      return { status: 500, ok: false, async json() { return {}; } };
+    }
+    const body =
+      path === '/alpha/whoami'
+        ? { success: true, org: null, user: { userName: 'x' } }
+        : path === '/alpha/billing/credits'
+          ? credits
+          : path === '/alpha/billing/subscriptions'
+            ? subscription
+            : summary;
+    return { status: 200, ok: true, async json() { return body; } };
+  };
+  const accounts = [
+    { id: 'command-code', adapter: 'command-code', providers: ['command-code-goat'] },
+    { id: 'opencode-go', adapter: 'opencode-go', providers: ['opencode-go'], baseURL: 'https://opencode.ai' },
+  ];
+  try {
+    const source = createRemoteSource({
+      accounts,
+      config: { ...config(), accounts, remote: { enabled: true, credential: 'KEY', baseURL: 'https://fake', timeoutMs: 1000, cacheSeconds: 10 } },
+      store: fakeStore(),
+      resolveKey: async () => 'k',
+      onReading: (reading) => seen.push(reading),
+    });
+    const snapshot = await source.read();
+    assert.equal(snapshot.status, 'stale');
+    assert.equal(snapshot.accounts['command-code'].windows.length, 3);
+    assert.equal(snapshot.accounts['opencode-go'], undefined);
+    assert.ok(snapshot.errors['opencode-go']);
+    assert.equal(seen.length, 1, 'only the account with money reaches the history');
+  } finally {
+    globalThis.fetch = original;
+  }
+});

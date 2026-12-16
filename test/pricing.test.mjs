@@ -37,6 +37,24 @@ test('peak window doubles the rates for the same tokens', () => {
   assert.ok(peak > off * 1.9);
 });
 
+test('the OpenCode Go profile prices its chat models and peak window', () => {
+  const goPricer = createPricer(PROFILE_DIR, [{ id: 'go', pricing: 'opencode-go' }]);
+  const goRow = (overrides = {}) =>
+    row({ provider: 'opencode-go', model: 'deepseek-v4.1-flash', ...overrides });
+  const off = goPricer.cost('go', goRow({ at: OFF_PEAK })).usd;
+  const peak = goPricer.cost('go', goRow({ at: PEAK })).usd;
+  assert.ok(Math.abs(off - (0.15 + 0.6 + 0.003)) < 1e-9);
+  assert.ok(Math.abs(peak - (0.3 + 1.2 + 0.006)) < 1e-9);
+  const long = goPricer.cost('go', goRow({ model: 'claude-haiku-5-5', input: 300_000, output: 0, cacheRead: 0 })).usd;
+  assert.ok(Math.abs(long - 0.15) < 1e-9, 'the long-context tier of the Go profile is applied');
+});
+
+test('an OpenCode model left out because of cache-write TTLs stays unpriced', () => {
+  const goPricer = createPricer(PROFILE_DIR, [{ id: 'go', pricing: 'opencode-go' }]);
+  const estimate = goPricer.cost('go', row({ provider: 'opencode-go', model: 'gpt-5.6-luna' }));
+  assert.equal(estimate.priced, false);
+});
+
 test('window end is exclusive and weekends are off-peak', () => {
   const peak = { windows: [['01:00', '04:00']], days: [1, 2, 3, 4, 5] };
   assert.equal(isPeak(peak, Date.UTC(2026, 10, 23, 1, 0)), true);

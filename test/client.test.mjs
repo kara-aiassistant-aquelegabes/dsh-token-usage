@@ -1007,6 +1007,104 @@ test('the MOAT card is exclusive to the Command Code account', async () => {
   harness.unmount();
 });
 
+function percentAccount(overrides = {}) {
+  return {
+    id: 'opencode-go',
+    displayName: 'OpenCode Go',
+    adapter: 'opencode-go',
+    quotaUnit: 'percent',
+    remoteStatus: 'ok',
+    credentialConfigured: true,
+    hasUsage: false,
+    plan: null,
+    period: { start: Date.now() - 86_400_000, end: Date.now() + 2 * 86_400_000 },
+    requests: 0,
+    windows: [
+      { id: 'fiveHour', unit: 'percent', usedPercent: 30, capPercent: 100, resetsAt: Date.now() + 3_600_000, exceeded: false, source: 'provider' },
+      { id: 'weekly', unit: 'percent', usedPercent: 100, capPercent: 100, resetsAt: Date.now() + 86_400_000, exceeded: true, source: 'provider' },
+      { id: 'monthly', unit: 'percent', usedPercent: 0, capPercent: 100, resetsAt: Date.now() + 172_800_000, exceeded: false, source: 'provider' },
+    ],
+    credits: null,
+    purchased: null,
+    cycleTotals: null,
+    moat: { membership: null },
+    cycles: [],
+    periods: {
+      today: { usd: 0, usdSource: 'estimate', requests: 0, tokens: { total: 0 }, localUsd: 0 },
+      last7: { usd: 0, usdSource: 'estimate', requests: 0, tokens: { total: 0 }, localUsd: 0 },
+      cycle: { usd: 0, usdSource: 'estimate', requests: 0, tokens: { total: 0 }, localUsd: 0 },
+      all: { usd: 0, usdSource: 'estimate', requests: 0, tokens: { total: 0 }, localUsd: 0 },
+    },
+    days: [],
+    modelsByPeriod: { today: [], last7: [], cycle: [], all: [] },
+    reconciliation: null,
+    unpricedModels: [],
+    notes: [],
+    ...overrides,
+  };
+}
+
+test('a percentage account renders its quota meters without local DSH calls', async () => {
+  const { exports, harness } = await loadClient();
+  const { ctx, registrations } = fakeContext({ active: 'en' });
+  exports.apply(ctx, {});
+  const panel = findRegistration(registrations, 'main');
+  const t = ctx.locale.bind('token-usage');
+  const tree = renderSlot(harness, panel, t, { initialData: fixturePayload([percentAccount()]) });
+
+  const meters = walk(tree, (node) => node.props?.['data-quota'] !== undefined);
+  assert.equal(meters.length, 3);
+  assert.ok(meters.every((node) => node.props['data-unit'] === 'percent'));
+  assert.ok(textOf(tree).includes('30%'), 'shows the official percentage');
+  assert.ok(textOf(tree).includes('limit reached'), 'marks the limited week');
+  assert.ok(textOf(tree).includes('No calls through DSH recorded yet'), 'explains the empty local breakdown');
+  assert.equal(meters.some((node) => textOf(node).includes('$')), false, 'no dollar amount in a percentage meter');
+  assert.ok(textOf(tree).includes('percentage quota comes from the provider'), 'uses the quota footer');
+  assert.ok(!textOf(tree).includes('quota route is internal to its CLI'), 'hides the dollar-route note');
+  assert.equal(walk(tree, (node) => node.props?.['data-panel'] === 'models').length, 0);
+  harness.unmount();
+});
+
+test('local calls add the period and day breakdown below percentage meters', async () => {
+  const { exports, harness } = await loadClient();
+  const { ctx, registrations } = fakeContext({ active: 'en' });
+  exports.apply(ctx, {});
+  const panel = findRegistration(registrations, 'main');
+  const t = ctx.locale.bind('token-usage');
+  const day = {
+    date: '2026-12-15',
+    usd: 0.12,
+    requests: 1,
+    tokens: { input: 10, output: 5, cacheRead: 0, cacheWrite: 0, total: 15 },
+    models: [{ model: 'deepseek-v4.1-flash', requests: 1, usd: 0.12, unpriced: 0, tokens: { total: 15 }, providers: ['opencode-go'] }],
+  };
+  const account = percentAccount({
+    requests: 1,
+    hasUsage: true,
+    days: [day],
+    periods: {
+      today: { usd: 0, usdSource: 'estimate', requests: 0, tokens: { total: 0 }, localUsd: 0 },
+      last7: { usd: 0.12, usdSource: 'estimate', requests: 1, tokens: { total: 15 }, localUsd: 0.12 },
+      cycle: { usd: 0.12, usdSource: 'estimate', requests: 1, tokens: { total: 15 }, localUsd: 0.12 },
+      all: { usd: 0.12, usdSource: 'estimate', requests: 1, tokens: { total: 15 }, localUsd: 0.12 },
+    },
+    modelsByPeriod: {
+      today: [],
+      last7: day.models,
+      cycle: day.models,
+      all: day.models,
+    },
+  });
+  const tree = renderSlot(harness, panel, t, { initialData: fixturePayload([account]) });
+  assert.equal(walk(tree, (node) => node.props?.['data-quota'] !== undefined).length, 3);
+  const chart = findFirst(tree, (node) => node.type?.name === 'DayChart');
+  assert.ok(chart, 'the day chart is mounted below the meters');
+  assert.equal(chart.props.days.length, 1);
+  assert.ok(textOf(tree).includes('$0.12'), 'shows the local estimate in dollars');
+  assert.ok(textOf(tree).includes('estimate'), 'labels the local estimate');
+  harness.unmount();
+});
+
 test('the settings page shows localized unavailable and read-only states', async () => {
   const { exports, harness, primitives } = await loadClient();
   const { ctx, registrations } = fakeContext({ active: 'pt' });

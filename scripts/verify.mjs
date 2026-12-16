@@ -164,6 +164,28 @@ check(
 check('client has an all-panels-hidden message', client.includes('panelsAllHidden'));
 check('MOAT card is exclusive to Command Code', client.includes("account?.adapter !== 'command-code'"));
 
+// 1.5: OpenCode Go percentage account and local breakdown.
+const goProfile = readJson('pricing/opencode-go.json');
+check('OpenCode profile account', goProfile?.account === 'opencode-go');
+check('OpenCode profile has chat models', Object.keys(goProfile?.models ?? {}).length > 10);
+check(
+  'OpenCode profile rates are numeric',
+  Object.values(goProfile?.models ?? {}).every((model) => typeof model.input === 'number' && typeof model.output === 'number' && Array.isArray(model.tiers)),
+);
+check('the OpenCode adapter ships', fs.existsSync(path.join(ROOT, 'lib/adapters/opencode-go.js')));
+const adapterIndex = fs.readFileSync(path.join(ROOT, 'lib/adapters/index.js'), 'utf8');
+check('the OpenCode adapter is registered', adapterIndex.includes('opencode-go'));
+const discoverySource = fs.readFileSync(path.join(ROOT, 'lib/discovery.js'), 'utf8');
+check('discovery carries the quota unit', discoverySource.includes('quotaUnit'));
+const opencodeAdapter = fs.readFileSync(path.join(ROOT, 'lib/adapters/opencode-go.js'), 'utf8');
+check('the OpenCode adapter identifies its client', opencodeAdapter.includes("'user-agent'"));
+check('the OpenCode adapter treats a percent window as percent', opencodeAdapter.includes("unit: 'percent'"));
+check('the OpenCode adapter never holds a literal key', !/sk-|OPENCODE_GO_API_KEY\s*=/.test(opencodeAdapter));
+check('the summary knows percentage accounts', summarySource.includes("account.quotaUnit === 'percent'"));
+check('the client renders percentage meters', client.includes("window.unit === 'percent'") && client.includes('usedPercent'));
+check('the client labels quota-only plans', client.includes('footerQuota'));
+check('the OpenCode price builder ships', fs.existsSync(path.join(ROOT, 'scripts/build-opencode-pricing.mjs')));
+
 console.log(`${checks.length} checagens, ${failures.length} falha(s), ${warnings.length} aviso(s)`);
 for (const warning of warnings) console.log(`aviso: ${warning}`);
 for (const failure of failures) console.log(`falha: ${failure}`);
