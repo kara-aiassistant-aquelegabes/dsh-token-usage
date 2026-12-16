@@ -156,13 +156,27 @@ check(
   'config exposes the seven panel switches as volatile',
   PANEL_IDS.every((id) => new RegExp(`${id}:\\s*z\\.boolean\\(\\)[^\\n]*\\.volatile\\(\\)`).test(configSource)),
 );
-check('client registers the Panels settings tab', client.includes("value: 'panels'") && client.includes('token-usage-settings-tab-panels'));
+check('client registers the Options settings tab', client.includes("value: 'options'") && client.includes('token-usage-settings-tab-options'));
+check(
+  'independent switches live in the Options tab with subsections',
+  client.includes('settingsRemoteOptions') && client.includes('settingsPanelOptions'),
+);
 check(
   'client gates every panel section',
   PANEL_IDS.every((id) => client.includes(`'data-panel': '${id}'`)),
 );
 check('client has an all-panels-hidden message', client.includes('panelsAllHidden'));
 check('MOAT card is exclusive to Command Code', client.includes("account?.adapter !== 'command-code'"));
+check('summary carries the panel visibility', summarySource.includes('panels: panelsOf(config)'));
+check('client reads panel visibility from the summary', client.includes('panelVisibilityFromPanels(data?.panels)'));
+check('client listens for configuration changes', client.includes("'token-usage:config-changed'"));
+check(
+  'refresh is an icon-only ghost action',
+  client.includes("'aria-label': t('refresh')") &&
+    client.includes("icon: h(IconRefreshOutlineRegular, { size: 18 })") &&
+    client.includes("'data-refresh': true"),
+);
+check('client registers the sidebar provider selector', client.includes("name: 'sidebar.footer.action'") && client.includes('function ProviderFooter'));
 
 // 1.5: OpenCode Go percentage account and local breakdown.
 const goProfile = readJson('pricing/opencode-go.json');

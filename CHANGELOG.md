@@ -4,6 +4,28 @@ Every release is an annotated tag `v<version>` with a GitHub Release whose notes
 come from the matching section of this file. The profile pins
 `github:owner/repo#v<version>`, so the running code is always a named release.
 
+## 1.6.0 — 2026-12-16
+
+- **Panel visibility from the summary.** The Host summary now carries the
+  normalized `panels` flags, read from the live configuration. The usage panel
+  hides sections from that payload and reloads after a settings save emits the
+  configuration change event, so switches saved in the settings page take
+  effect without relying on the client configForms snapshot.
+- **Header actions.** Refresh is now an icon-only ghost `Button` with
+  `IconRefreshOutlineRegular` at 18 px, a localized tooltip and accessible
+  name, disabled while loading. Refresh and the settings gear share one
+  non-wrapping action group, refresh on the left and the gear last, both at the
+  default `md` size.
+- **Settings organization.** Independent switches moved to a dedicated
+  **Options** tab with labeled **Remote reading** and **Visible panels**
+  subsections; the **Remote** tab keeps only its numeric fields. All copy is
+  present in `en`, `pt`, `es` and `zh`.
+- **Sidebar provider selector.** The global sidebar footer renders a searchable
+  provider selector for the discovered accounts, using the health route's
+  display names. It shares `token-usage:account` with the page picker, notifies
+  the page through `token-usage:account-changed`, and stays hidden in the
+  collapsed rail.
+
 ## 1.5.1 — 2026-12-16
 
 - **Panel empty state.** The all-panels-hidden message now appears only when

@@ -62,6 +62,7 @@ test('the health route reports discovered accounts and credential presence', asy
   assert.equal(res.statusCode, 200);
   const payload = JSON.parse(res.body);
   assert.equal(payload.accounts.length, 1);
+  assert.equal(payload.accounts[0].displayName, 'CC');
   assert.deepEqual(payload.accounts[0].providers, ['p']);
   assert.equal(payload.accounts[0].baseURL, 'https://api.commandcode.ai');
   assert.deepEqual(payload.credentials, [{ id: 'cc', ref: 'CC_KEY', configured: true }]);

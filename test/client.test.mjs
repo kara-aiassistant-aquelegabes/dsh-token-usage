@@ -120,6 +120,7 @@ function createPrimitives() {
     'Button',
     'Tooltip',
     'IconSettingsOutlineRegular',
+    'IconRefreshOutlineRegular',
     'SegmentedTabs',
     'Switch',
     'Input',
@@ -140,6 +141,8 @@ async function loadClient() {
   const harness = createReactHarness();
   const primitives = createPrimitives();
   const storage = new Map();
+  const windowListeners = new Map();
+  const dispatched = [];
   let captured = null;
   globalThis.window = {
     __ModuleLoader__: {
@@ -156,6 +159,19 @@ async function loadClient() {
         storage.delete(key);
       },
     },
+    dispatched,
+    addEventListener(type, listener) {
+      if (!windowListeners.has(type)) windowListeners.set(type, new Set());
+      windowListeners.get(type).add(listener);
+    },
+    removeEventListener(type, listener) {
+      windowListeners.get(type)?.delete(listener);
+    },
+    dispatchEvent(event) {
+      dispatched.push(event.type ?? String(event));
+      for (const listener of [...(windowListeners.get(event.type) ?? [])]) listener(event);
+      return true;
+    },
   };
   const query = `?test=${Date.now()}-${loadSequence++}`;
   await import(`${pathToFileURL(new URL('../client.js', import.meta.url).pathname).href}${query}`);
@@ -167,7 +183,7 @@ async function loadClient() {
     throw new Error(`unexpected require: ${specifier}`);
   });
   assert.deepEqual(exports.inject, ['slots', 'locale']);
-  return { exports, harness, primitives, storage };
+  return { exports, harness, primitives, storage, window: globalThis.window };
 }
 
 function fakeContext({ active = 'pt', configForms, pluginNavigation } = {}) {
@@ -329,6 +345,47 @@ function fixturePayload(accounts = [fixtureAccount('command-code', 'Command Code
   };
 }
 
+function panelIdsOf(tree) {
+  const ids = walk(tree, (node) => typeof node.props?.['data-panel'] === 'string').map((node) => node.props['data-panel']);
+  for (const [id, name] of [
+    ['purchased', 'PurchasedCard'],
+    ['moat', 'MoatCard'],
+    ['cycles', 'CyclesSection'],
+  ]) {
+    if (findFirst(tree, (node) => node.type?.name === name)) ids.push(id);
+  }
+  return ids.sort();
+}
+
+const ALL_PANELS = {
+  windows: true,
+  periods: true,
+  purchased: true,
+  moat: true,
+  daily: true,
+  models: true,
+  cycles: true,
+};
+
+function fullAccount() {
+  const account = fixtureAccount('command-code', 'Command Code');
+  account.moat = {
+    membership: { label: 'MOAT', perMonthUsd: 5 },
+    estimate: { savedUsd: 1, calls: 2, listUsd: 5, memberUsd: 4, savedShare: 0.2, models: ['deepseek/deepseek-v4.1-flash'] },
+    applied: 'unavailable',
+  };
+  account.cycles = [
+    {
+      accountId: 'command-code',
+      start: Date.now() - 86_400_000,
+      end: Date.now(),
+      spend: { monthly: 5, purchased: 1 },
+      balances: { purchasedRemaining: 2 },
+    },
+  ];
+  return account;
+}
+
 function settingsSnapshot(overrides = {}) {
   return {
     status: 'ready',
@@ -416,10 +473,11 @@ test('the client registers the sidebar entry, settings page and main panel', asy
   const { ctx, registrations, state } = fakeContext({ active: 'pt' });
   exports.apply(ctx, { refreshSeconds: 60 });
 
-  assert.equal(registrations.length, 3);
+  assert.equal(registrations.length, 4);
   const panel = findRegistration(registrations, 'main');
   const icon = findRegistration(registrations, 'sidebar.panellist');
   const settings = findRegistration(registrations, 'plugins.bundle.config');
+  const footer = findRegistration(registrations, 'sidebar.footer.action');
 
   assert.equal(panel.options.key, 'token-usage');
   assert.equal(panel.options.locale, 'token-usage');
@@ -439,6 +497,9 @@ test('the client registers the sidebar entry, settings page and main panel', asy
   assert.equal(settings.options.locale, 'token-usage');
   assert.equal(typeof settings.options.inject, 'function');
   assert.equal(typeof settings.options.inject().getConfigForm, 'function');
+  assert.equal(footer.options.id, 'token-usage-provider');
+  assert.equal(footer.options.locale, 'token-usage');
+  assert.equal(typeof footer.options.inject, 'function');
 
   const injected = panel.options.inject();
   assert.equal(injected.refreshSeconds, 60);
@@ -469,15 +530,46 @@ test('the panel keeps the header, gear and localized loading state before payloa
   const gear = findFirst(tree, (node) => node.props?.['data-plugin-settings-shortcut'] === true);
   assert.ok(gear, 'the settings gear is rendered');
   assert.equal(gear.type, primitives.Button, 'the gear uses the native Button');
+  assert.equal(gear.props.variant, 'ghost');
+  assert.equal(gear.props.size, undefined, 'the gear uses the default md size');
   assert.equal(gear.props['aria-label'], 'Abrir configurações');
   assert.equal(gear.props.icon.type, primitives.IconSettingsOutlineRegular);
+  assert.equal(gear.props.icon.props.size, 18);
 
-  const tooltip = findFirst(tree, (node) => node.type === primitives.Tooltip);
-  assert.ok(tooltip, 'the gear has a tooltip');
-  assert.equal(tooltip.props.label, 'Abrir configurações');
-  assert.equal(tooltip.props.children.props['data-plugin-settings-shortcut'], true);
+  const refresh = findFirst(tree, (node) => node.props?.['data-refresh'] === true);
+  assert.ok(refresh, 'the refresh action is rendered');
+  assert.equal(refresh.type, primitives.Button);
+  assert.equal(refresh.props.variant, 'ghost');
+  assert.equal(refresh.props.size, undefined, 'refresh uses the default md size');
+  assert.equal(refresh.props['aria-label'], 'Atualizar');
+  assert.equal(refresh.props.children, undefined, 'refresh is icon-only');
+  assert.equal(refresh.props.icon.type, primitives.IconRefreshOutlineRegular);
+  assert.equal(refresh.props.icon.props.size, 18);
+  assert.equal(refresh.props.disabled, true, 'refresh is disabled while the panel is loading');
+
+  const gearTooltip = findFirst(
+    tree,
+    (node) => node.type === primitives.Tooltip && node.props.label === 'Abrir configurações',
+  );
+  assert.ok(gearTooltip, 'the gear has a tooltip');
+  assert.equal(gearTooltip.props.children.props['data-plugin-settings-shortcut'], true);
+  const refreshTooltip = findFirst(tree, (node) => node.type === primitives.Tooltip && node.props.label === 'Atualizar');
+  assert.ok(refreshTooltip, 'refresh has a tooltip');
+  assert.equal(refreshTooltip.props.children.props['data-refresh'], true);
 
   const header = findFirst(tree, (node) => node.type === 'header');
+  const actionGroup = findFirst(
+    header,
+    (node) =>
+      node.type === 'div' &&
+      node.props?.style?.flexWrap === 'nowrap' &&
+      node.props?.style?.gap === 8 &&
+      walk(node, (item) => item === refresh).length > 0 &&
+      walk(node, (item) => item === gear).length > 0,
+  );
+  assert.ok(actionGroup, 'refresh and settings share one non-wrapping action group');
+  const groupButtons = walk(actionGroup, (node) => node.type === primitives.Button);
+  assert.deepEqual(groupButtons, [refresh, gear], 'refresh is on the left and the gear is last');
   const headerButtons = walk(header, (node) => node.type === primitives.Button);
   assert.equal(headerButtons.at(-1), gear, 'the gear is the last header action');
 
@@ -726,10 +818,10 @@ test('the settings page is registered at bundle level and reads configForms', as
         panelId: 'token-usage-settings-panel-remote',
       },
       {
-        value: 'panels',
-        label: 'Painéis',
-        id: 'token-usage-settings-tab-panels',
-        panelId: 'token-usage-settings-panel-panels',
+        value: 'options',
+        label: 'Opções',
+        id: 'token-usage-settings-tab-options',
+        panelId: 'token-usage-settings-panel-options',
       },
     ],
   );
@@ -779,12 +871,7 @@ test('the settings page is registered at bundle level and reads configForms', as
   );
   assert.deepEqual(remoteInputs.map((input) => input.props.value), ['8000', '60', '24']);
   const switches = findAllByType(panel, primitives.Switch);
-  assert.equal(switches.length, 2);
-  assert.deepEqual(switches.map((item) => item.props.label), [
-    'Ler da API do provedor',
-    'Guardar histórico de créditos',
-  ]);
-  assert.deepEqual(switches.map((item) => item.props.checked), [true, true]);
+  assert.equal(switches.length, 0, 'independent switches live in their own tab');
 
   remoteTabs.props.onChange('general');
   tree = harness.rerender();
@@ -842,13 +929,17 @@ test('settings save writes nested remote fields with the current revision', asyn
 
   findAllByType(tree, primitives.SegmentedTabs)[0].props.onChange('remote');
   tree = harness.rerender();
-  const panel = findFirst(tree, (node) => node.props?.role === 'tabpanel');
-  const switches = findAllByType(panel, primitives.Switch);
-  switches[0].props.onChange(false);
+  let panel = findFirst(tree, (node) => node.props?.role === 'tabpanel');
   const timeout = findAllByType(panel, primitives.Input).find(
     (input) => input.props.id === 'token-usage-setting-remote-timeout',
   );
   timeout.props.onChange({ target: { value: '9000' } });
+  tree = harness.rerender();
+  findAllByType(tree, primitives.SegmentedTabs)[0].props.onChange('options');
+  tree = harness.rerender();
+  panel = findFirst(tree, (node) => node.props?.role === 'tabpanel');
+  const switches = findAllByType(panel, primitives.Switch);
+  switches[0].props.onChange(false);
   tree = harness.rerender();
   const save = findFirst(tree, (node) => node.props?.['data-settings-save'] === true);
   await save.props.onClick();
@@ -868,8 +959,8 @@ test('settings save writes nested remote fields with the current revision', asyn
   harness.unmount();
 });
 
-test('the settings Panels tab edits visibility switches', async () => {
-  const { exports, harness, primitives } = await loadClient();
+test('the settings Options tab edits all independent switches', async () => {
+  const { exports, harness, primitives, window } = await loadClient();
   const form = fakeForm();
   const { ctx, registrations } = fakeContext({ active: 'en', configForms: { get: () => form } });
   exports.apply(ctx, {});
@@ -879,15 +970,19 @@ test('the settings Panels tab edits visibility switches', async () => {
   harness.flushEffects();
   tree = harness.rerender();
 
-  findAllByType(tree, primitives.SegmentedTabs)[0].props.onChange('panels');
+  findAllByType(tree, primitives.SegmentedTabs)[0].props.onChange('options');
   tree = harness.rerender();
   const panel = findFirst(tree, (node) => node.props?.role === 'tabpanel');
-  assert.equal(panel.props.id, 'token-usage-settings-panel-panels');
-  assert.equal(panel.props['aria-labelledby'], 'token-usage-settings-tab-panels');
+  assert.equal(panel.props.id, 'token-usage-settings-panel-options');
+  assert.equal(panel.props['aria-labelledby'], 'token-usage-settings-tab-options');
+  assert.ok(textOf(panel).includes('Remote reading'));
+  assert.ok(textOf(panel).includes('Visible panels'));
 
   const switches = findAllByType(panel, primitives.Switch);
-  assert.equal(switches.length, 7);
+  assert.equal(switches.length, 9);
   assert.deepEqual(switches.map((item) => item.props.label), [
+    'Read from the provider API',
+    'Keep credit history',
     'Quota windows',
     'Period totals',
     'Purchased credit',
@@ -896,9 +991,9 @@ test('the settings Panels tab edits visibility switches', async () => {
     'Model table',
     'Cycle history',
   ]);
-  assert.ok(switches.every((item) => item.props.checked === true), 'all panels start visible');
+  assert.ok(switches.every((item) => item.props.checked === true), 'all switches start on');
 
-  switches[4].props.onChange(false);
+  switches[6].props.onChange(false);
   tree = harness.rerender();
   const save = findFirst(tree, (node) => node.props?.['data-settings-save'] === true);
   await save.props.onClick();
@@ -906,76 +1001,79 @@ test('the settings Panels tab edits visibility switches', async () => {
   assert.equal(form.mutations.length, 1);
   assert.deepEqual(form.mutations[0].ops, [{ op: 'set', path: ['panels', 'daily'], value: false }]);
   assert.equal(form.getSnapshot().value.panels.daily, false);
+  assert.ok(window.dispatched.includes('token-usage:config-changed'), 'the panel refresh event is dispatched');
   harness.unmount();
 });
 
-test('the panel hides and restores sections from the configForms panel switches', async () => {
-  const { exports, harness, primitives } = await loadClient();
-  const form = fakeForm();
+test('the panel hides sections from the summary panel flags', async () => {
+  const { exports, harness } = await loadClient();
+  const { ctx, registrations } = fakeContext({ active: 'en' });
+  exports.apply(ctx, {});
+  const panel = findRegistration(registrations, 'main');
+  const t = ctx.locale.bind('token-usage');
+  const payload = fixturePayload([fullAccount()]);
+  payload.panels = { ...ALL_PANELS, daily: false };
+  const tree = renderSlot(harness, panel, t, { initialData: payload });
+  assert.deepEqual(panelIdsOf(tree), ['cycles', 'moat', 'models', 'periods', 'purchased', 'windows']);
+  assert.equal(walk(tree, (item) => item.props?.['data-day'] !== undefined).length, 0);
+  harness.unmount();
+});
+
+test('every panel off shows the all-hidden state and keeps the settings gear', async () => {
+  const { exports, harness } = await loadClient();
+  const { ctx, registrations } = fakeContext({ active: 'en' });
+  exports.apply(ctx, {});
+  const panel = findRegistration(registrations, 'main');
+  const t = ctx.locale.bind('token-usage');
+  const payload = fixturePayload([fullAccount()]);
+  payload.panels = Object.fromEntries(Object.keys(ALL_PANELS).map((id) => [id, false]));
+  const tree = renderSlot(harness, panel, t, { initialData: payload });
+  assert.equal(panelIdsOf(tree).length, 0);
+  assert.ok(textOf(tree).includes('All panels are hidden. Open settings to show them again.'));
+  assert.ok(
+    findFirst(tree, (item) => item.props?.['data-plugin-settings-shortcut'] === true),
+    'the settings gear stays visible when every panel is hidden',
+  );
+  harness.unmount();
+});
+
+test('only the panels allowed by the summary flags render', async () => {
+  const { exports, harness } = await loadClient();
+  const { ctx, registrations } = fakeContext({ active: 'en' });
+  exports.apply(ctx, {});
+  const panel = findRegistration(registrations, 'main');
+  const t = ctx.locale.bind('token-usage');
+  const payload = fixturePayload([fullAccount()]);
+  payload.panels = { ...Object.fromEntries(Object.keys(ALL_PANELS).map((id) => [id, false])), windows: true };
+  const tree = renderSlot(harness, panel, t, { initialData: payload });
+  assert.deepEqual(panelIdsOf(tree), ['windows']);
+  harness.unmount();
+});
+
+test('a configuration change event reloads the panel from the summary', async () => {
+  const { exports, harness, window } = await loadClient();
   const originalFetch = globalThis.fetch;
-  globalThis.fetch = async () => ({ ok: false, status: 503 });
+  let calls = 0;
+  const updated = fixturePayload([fullAccount()]);
+  updated.panels = { ...ALL_PANELS, daily: false };
+  globalThis.fetch = async () => {
+    calls += 1;
+    return { ok: true, status: 200, async json() { return updated; } };
+  };
   try {
-    const { ctx, registrations } = fakeContext({ active: 'en', configForms: { get: () => form } });
+    const { ctx, registrations } = fakeContext({ active: 'en' });
     exports.apply(ctx, {});
     const panel = findRegistration(registrations, 'main');
     const t = ctx.locale.bind('token-usage');
-    const injected = panel.options.inject();
-    assert.equal(typeof injected.getConfigForm, 'function');
-
-    const account = fixtureAccount('command-code', 'Command Code');
-    account.moat = {
-      membership: { label: 'MOAT', perMonthUsd: 5 },
-      estimate: { savedUsd: 1, calls: 2, listUsd: 5, memberUsd: 4, savedShare: 0.2, models: ['deepseek/deepseek-v4.1-flash'] },
-      applied: 'unavailable',
-    };
-    account.cycles = [
-      {
-        accountId: 'command-code',
-        start: Date.now() - 86_400_000,
-        end: Date.now(),
-        spend: { monthly: 5, purchased: 1 },
-        balances: { purchasedRemaining: 2 },
-      },
-    ];
-
-    let tree = renderSlot(harness, panel, t, { initialData: fixturePayload([account]) });
-    const panelsOf = (node) => {
-      const ids = walk(node, (item) => typeof item.props?.['data-panel'] === 'string').map((item) => item.props['data-panel']);
-      for (const [id, name] of [
-        ['purchased', 'PurchasedCard'],
-        ['moat', 'MoatCard'],
-        ['cycles', 'CyclesSection'],
-      ]) {
-        if (findFirst(node, (item) => item.type?.name === name)) ids.push(id);
-      }
-      return ids;
-    };
-    assert.deepEqual(panelsOf(tree).sort(), ['cycles', 'daily', 'moat', 'models', 'periods', 'purchased', 'windows']);
+    renderSlot(harness, panel, t, { initialData: fixturePayload([fullAccount()]) });
     harness.flushEffects();
-
-    const withoutDaily = structuredClone(form.getSnapshot());
-    withoutDaily.value.panels.daily = false;
-    form.push(withoutDaily);
-    tree = harness.rerender();
-    assert.deepEqual(panelsOf(tree).sort(), ['cycles', 'moat', 'models', 'periods', 'purchased', 'windows']);
-    assert.equal(walk(tree, (item) => item.props?.['data-day'] !== undefined).length, 0);
-
-    const allHidden = structuredClone(form.getSnapshot());
-    for (const id of ['windows', 'periods', 'purchased', 'moat', 'daily', 'models', 'cycles']) allHidden.value.panels[id] = false;
-    form.push(allHidden);
-    tree = harness.rerender();
-    assert.equal(panelsOf(tree).length, 0);
-    assert.ok(textOf(tree).includes('All panels are hidden. Open settings to show them again.'));
-    assert.ok(
-      findFirst(tree, (item) => item.props?.['data-plugin-settings-shortcut'] === true),
-      'the settings gear stays visible when every panel is hidden',
-    );
-
-    const restored = structuredClone(form.getSnapshot());
-    restored.value.panels.windows = true;
-    form.push(restored);
-    tree = harness.rerender();
-    assert.deepEqual(panelsOf(tree), ['windows']);
+    await new Promise((resolve) => setImmediate(resolve));
+    const before = calls;
+    window.dispatchEvent({ type: 'token-usage:config-changed' });
+    await new Promise((resolve) => setTimeout(resolve, 700));
+    assert.ok(calls > before, 'the event triggers a fresh summary read');
+    const tree = harness.rerender();
+    assert.ok(!panelIdsOf(tree).includes('daily'));
     harness.unmount();
   } finally {
     globalThis.fetch = originalFetch;
@@ -1107,14 +1205,13 @@ test('local calls add the period and day breakdown below percentage meters', asy
 
 test('hiding only the windows panel on a quota-only account does not claim all panels are hidden', async () => {
   const { exports, harness } = await loadClient();
-  const snapshot = settingsSnapshot();
-  snapshot.value.panels.windows = false;
-  const form = fakeForm(snapshot);
-  const { ctx, registrations } = fakeContext({ active: 'en', configForms: { get: () => form } });
+  const { ctx, registrations } = fakeContext({ active: 'en' });
   exports.apply(ctx, {});
   const panel = findRegistration(registrations, 'main');
   const t = ctx.locale.bind('token-usage');
-  const tree = renderSlot(harness, panel, t, { initialData: fixturePayload([percentAccount()]) });
+  const payload = fixturePayload([percentAccount()]);
+  payload.panels = { ...ALL_PANELS, windows: false };
+  const tree = renderSlot(harness, panel, t, { initialData: payload });
   const text = textOf(tree);
   assert.ok(!text.includes('All panels are hidden'), 'the other switches are still on');
   assert.ok(text.includes('No visible panel has data for this account.'));
@@ -1124,12 +1221,7 @@ test('hiding only the windows panel on a quota-only account does not claim all p
 
 test('visible panels with no data show the no-data state instead of an empty body', async () => {
   const { exports, harness } = await loadClient();
-  const snapshot = settingsSnapshot();
-  for (const id of ['windows', 'periods', 'purchased', 'moat', 'daily', 'models', 'cycles']) {
-    snapshot.value.panels[id] = id === 'purchased';
-  }
-  const form = fakeForm(snapshot);
-  const { ctx, registrations } = fakeContext({ active: 'en', configForms: { get: () => form } });
+  const { ctx, registrations } = fakeContext({ active: 'en' });
   exports.apply(ctx, {});
   const panel = findRegistration(registrations, 'main');
   const t = ctx.locale.bind('token-usage');
@@ -1137,10 +1229,56 @@ test('visible panels with no data show the no-data state instead of an empty bod
   account.purchased = null;
   account.moat = null;
   account.cycles = [];
-  const tree = renderSlot(harness, panel, t, { initialData: fixturePayload([account]) });
+  const payload = fixturePayload([account]);
+  payload.panels = { ...Object.fromEntries(Object.keys(ALL_PANELS).map((id) => [id, false])), purchased: true };
+  const tree = renderSlot(harness, panel, t, { initialData: payload });
   assert.ok(textOf(tree).includes('No visible panel has data for this account.'));
   assert.ok(!textOf(tree).includes('All panels are hidden'));
   harness.unmount();
+});
+
+test('the sidebar footer switches the active provider and remembers it', async () => {
+  const { exports, harness, storage, window } = await loadClient();
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => ({
+    ok: true,
+    status: 200,
+    async json() {
+      return {
+        accounts: [
+          { id: 'command-code', displayName: 'Command Code' },
+          { id: 'opencode-go', displayName: 'OpenCode Go' },
+        ],
+      };
+    },
+  });
+  try {
+    const { ctx, registrations } = fakeContext({ active: 'en' });
+    exports.apply(ctx, {});
+    const footer = findRegistration(registrations, 'sidebar.footer.action');
+    const t = ctx.locale.bind('token-usage');
+    let tree = renderSlot(harness, footer, t, { wide: true });
+    harness.flushEffects();
+    await new Promise((resolve) => setImmediate(resolve));
+    tree = harness.rerender();
+
+    const select = walk(tree, (node) => node.type?.name === 'SearchableSelect')[0];
+    assert.ok(select, 'the provider select is rendered in the sidebar');
+    assert.deepEqual(select.props.options, [
+      { value: 'command-code', label: 'Command Code' },
+      { value: 'opencode-go', label: 'OpenCode Go' },
+    ]);
+    assert.equal(select.props.value, 'command-code');
+    select.props.onChange('opencode-go');
+    assert.equal(storage.get('token-usage:account'), 'opencode-go');
+    assert.ok(window.dispatched.includes('token-usage:account-changed'));
+
+    tree = harness.render(footer.component, { ...footer.options.inject(), t, wide: false });
+    assert.equal(tree, null, 'the selector stays out of the collapsed rail');
+    harness.unmount();
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
 });
 
 test('the settings page shows localized unavailable and read-only states', async () => {

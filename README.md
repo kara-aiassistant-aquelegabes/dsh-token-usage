@@ -98,18 +98,22 @@ the gear in the panel header opens it and scrolls to the form. The form has thre
 tabs:
 
 - **General:** `timeZone` (free text) and `refreshSeconds` (number, 10 to 3600).
-- **Remote:** `remote.enabled` (switch), `remote.timeoutMs` (number, 1000 to
-  30000), `remote.cacheSeconds` (number, 10 to 600), `remote.creditsHistory`
-  (switch) and `remote.cyclesKept` (number, 1 to 120).
-- **Panels:** one native switch per section of the usage page. All seven start
-  visible. The panel header, provider picker, errors, scan state and footer
-  notes stay visible because they are status, not panels. The MOAT card is
-  exclusive to the Command Code account.
+- **Remote:** `remote.timeoutMs` (number, 1000 to 30000), `remote.cacheSeconds`
+  (number, 10 to 600) and `remote.cyclesKept` (number, 1 to 120).
+- **Options:** every independent switch, grouped under labeled subsections.
+  **Remote reading** holds `remote.enabled` and `remote.creditsHistory`; **Visible
+  panels** holds one native switch per section of the usage page. All seven
+  start visible. The panel header, provider picker, errors, scan state and
+  footer notes stay visible because they are status, not panels. The MOAT card
+  is exclusive to the Command Code account.
 
-A save in **Panels** updates the usage page without a reload. If every section
-is hidden, the page shows a localized message and keeps the gear shortcut
-available. The values live under `panels` in the plugin configuration; a
-missing entry means visible.
+The panel header pairs the icon-only refresh button and the settings gear in
+one non-wrapping action group, refresh on the left and the gear last. A save in
+**Options** refreshes the usage page without a reload: the Host summary
+includes the normalized panel flags and the page reloads them after the
+configuration change. If every section is hidden, the page shows a localized
+message and keeps the gear shortcut available. The values live under `panels`
+in the plugin configuration; a missing entry means visible.
 
 Edits stay staged until **Save**, which writes the changed fields through the
 Host configuration service with the revision the draft was read at;
@@ -354,11 +358,13 @@ written when a reading changes something, capped at `remote.cyclesKept` entries
 ## Choosing a provider
 
 The Host lists every account it discovered, one per provider adapter whose routes
-appear in the profile's model configuration. With a single account the header has
-no picker and looks exactly as before. With two or more, a searchable
-`Provider` select appears in the header; the choice is remembered per browser
-(`localStorage`, key `token-usage:account`) and falls back to the first account
-with usage when the saved one is gone.
+appear in the profile's model configuration. The global sidebar footer shows a
+searchable `Provider` selector whenever accounts are discovered, so the active
+provider can be changed without opening the usage page; it is hidden in the
+collapsed rail. With two or more accounts the page header also shows the
+searchable select. Both share the choice remembered per browser (`localStorage`,
+key `token-usage:account`) and fall back to the first account with usage when
+the saved one is gone.
 
 Adding a provider is a Host change, not a client one: create
 `lib/adapters/<id>.js` exporting the same contract as `command-code.js` (plus
