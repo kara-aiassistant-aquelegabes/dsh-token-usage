@@ -18,6 +18,13 @@ const volatileBlocks = [
   ['remote.cacheSeconds', /cacheSeconds:\s*z\.number\(\)[^\n]*\.volatile\(\)/],
   ['remote.creditsHistory', /creditsHistory:\s*z\s*\n(?:.*\n)*?\s*\.volatile\(\)/],
   ['remote.cyclesKept', /cyclesKept:\s*z\s*\n(?:.*\n)*?\s*\.volatile\(\)/],
+  ['panels.windows', /windows:\s*z\.boolean\(\)[^\n]*\.volatile\(\)/],
+  ['panels.periods', /periods:\s*z\.boolean\(\)[^\n]*\.volatile\(\)/],
+  ['panels.purchased', /purchased:\s*z\.boolean\(\)[^\n]*\.volatile\(\)/],
+  ['panels.moat', /moat:\s*z\.boolean\(\)[^\n]*\.volatile\(\)/],
+  ['panels.daily', /daily:\s*z\.boolean\(\)[^\n]*\.volatile\(\)/],
+  ['panels.models', /models:\s*z\.boolean\(\)[^\n]*\.volatile\(\)/],
+  ['panels.cycles', /cycles:\s*z\.boolean\(\)[^\n]*\.volatile\(\)/],
 ];
 
 test('settings page fields are volatile in the Host Config schema', () => {

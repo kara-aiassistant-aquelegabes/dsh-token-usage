@@ -3,9 +3,9 @@
  * Generate the price profile from the provider's published model registry.
  *
  * The registry is the same JSON the Command Code docs embed in the plan page;
- * the toolkit at /app/data/command-code already collects it. This script keeps
- * the plugin self-contained: it reads the archived copy by default and can
- * fetch the live page with `--fetch`.
+ * the model toolkit already collects it. This script keeps the plugin
+ * self-contained: it reads the archived copy by default and can fetch the live
+ * page with `--fetch`. Pass `--source=<file>` for an archive in another place.
  *
  * The profile is explicit. Tiers carry a token limit, peak windows carry UTC
  * clock ranges, and nothing here parses a human table at runtime.
@@ -16,6 +16,7 @@
  *
  * Usage:
  *   node scripts/build-pricing.mjs                  # registry only, keeps the MOAT section
+ *   node scripts/build-pricing.mjs --source=<file>  # registry from a saved archive
  *   node scripts/build-pricing.mjs --fetch          # registry from the docs page
  *   node scripts/build-pricing.mjs --moat-fetch     # plus the live MOAT price list
  *   node scripts/build-pricing.mjs --moat=<file>    # plus the MOAT list from a saved page
@@ -28,7 +29,7 @@ import { parseMoatPage, MOAT_URL } from './lib/moat-page.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, '..');
-const DEFAULT_SOURCE = '/app/data/command-code/data/registry.json';
+const DEFAULT_SOURCE = '/app/data/internal-info/dsh-command-code-models/data/registry.json';
 const OUT = path.join(ROOT, 'pricing', 'command-code.json');
 const DOCS = 'https://commandcode.ai/docs/plans/goat';
 const MOAT_PER_MONTH_USD = 5;

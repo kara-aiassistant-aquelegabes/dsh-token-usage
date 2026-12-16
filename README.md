@@ -73,19 +73,36 @@ Optional fields:
       cyclesKept: 24
       # credential: ''      # empty: use each route's apiKeyEnv
       # baseURL: ''         # empty: use the route's origin
+    panels:                  # every section defaults to visible
+      windows: true
+      periods: true
+      purchased: true
+      moat: true
+      daily: true
+      models: true
+      cycles: true
     accounts: []             # empty: discover from the provider configuration
 ```
 
 ## Settings page
 
 The Plugins page for `@kara/dsh-token-usage` renders the bundle settings, and
-the gear in the panel header opens it and scrolls to the form. The form has two
+the gear in the panel header opens it and scrolls to the form. The form has three
 tabs:
 
 - **General:** `timeZone` (free text) and `refreshSeconds` (number, 10 to 3600).
 - **Remote:** `remote.enabled` (switch), `remote.timeoutMs` (number, 1000 to
   30000), `remote.cacheSeconds` (number, 10 to 600), `remote.creditsHistory`
   (switch) and `remote.cyclesKept` (number, 1 to 120).
+- **Panels:** one native switch per section of the usage page. All seven start
+  visible. The panel header, provider picker, errors, scan state and footer
+  notes stay visible because they are status, not panels. The MOAT card is
+  exclusive to the Command Code account.
+
+A save in **Panels** updates the usage page without a reload. If every section
+is hidden, the page shows a localized message and keeps the gear shortcut
+available. The values live under `panels` in the plugin configuration; a
+missing entry means visible.
 
 Edits stay staged until **Save**, which writes the changed fields through the
 Host configuration service with the revision the draft was read at;
@@ -186,8 +203,13 @@ it with:
 
 ```
 node scripts/build-pricing.mjs --fetch
+node scripts/build-pricing.mjs --source=/path/to/registry.json
 node scripts/build-pricing.mjs --check
 ```
+
+`--source` reads an archived registry file instead of the docs page. The
+plugin's maintainer container keeps that archive at
+`/app/data/internal-info/dsh-command-code-models/data/registry.json`.
 
 The profile stores, per model: input, output, cache-read and cache-write rates
 per million tokens; context tiers with an explicit token limit; UTC peak windows;
