@@ -4,6 +4,15 @@ Every release is an annotated tag `v<version>` with a GitHub Release whose notes
 come from the matching section of this file. The profile pins
 `github:owner/repo#v<version>`, so the running code is always a named release.
 
+## 1.3.2 — 2026-12-16
+
+- **Volatile config handling.** Marking the settings fields volatile made the
+  Host half receive schemastery volatile references. Added live config
+  resolution that unwraps those references and merges projected settings over
+  the apply-time config. The summary, remote reads, credential lookup, ledger
+  retention and history toggle now use the current values, so the panel keeps
+  working and settings apply without a remount.
+
 ## 1.3.1 — 2026-12-16
 
 - **Settings namespace fix.** The fields exposed by the bundle settings page
