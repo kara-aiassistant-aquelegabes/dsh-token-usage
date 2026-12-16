@@ -409,3 +409,24 @@ test('a provider failure stays on its own account', () => {
   assert.ok(open.notes.some((note) => note.code === 'noteRemoteStale'));
   assert.equal(summary.notes.some((note) => note.code === 'noteRemoteStale'), false);
 });
+
+test('the summary carries normalized panel visibility from the config', () => {
+  const custom = { ...config, panels: { daily: false, models: false } };
+  const summary = buildSummary({
+    rows: [],
+    config: custom,
+    pricer,
+    remote: { status: 'disabled', fetchedAt: null, accounts: {}, errors: {} },
+    scan,
+    now: NOW,
+  });
+  assert.deepEqual(summary.panels, {
+    windows: true,
+    periods: true,
+    purchased: true,
+    moat: true,
+    daily: false,
+    models: false,
+    cycles: true,
+  });
+});

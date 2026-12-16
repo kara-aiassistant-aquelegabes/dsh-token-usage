@@ -21,6 +21,7 @@ window.__ModuleLoader__.load({
       Button,
       Tooltip,
       IconSettingsOutlineRegular,
+      IconRefreshOutlineRegular,
       SegmentedTabs,
       Switch,
       Input,
@@ -165,7 +166,9 @@ window.__ModuleLoader__.load({
       settingsCategories: 'Settings categories',
       settingsGeneral: 'General',
       settingsRemote: 'Remote',
-      settingsPanels: 'Panels',
+      settingsOptions: 'Options',
+      settingsRemoteOptions: 'Remote reading',
+      settingsPanelOptions: 'Visible panels',
       panelWindows: 'Quota windows',
       panelWindowsHint: 'The 5-hour, weekly and cycle quota cards.',
       panelPeriods: 'Period totals',
@@ -331,7 +334,9 @@ window.__ModuleLoader__.load({
       settingsCategories: 'Categorias das configurações',
       settingsGeneral: 'Geral',
       settingsRemote: 'Remoto',
-      settingsPanels: 'Painéis',
+      settingsOptions: 'Opções',
+      settingsRemoteOptions: 'Leitura remota',
+      settingsPanelOptions: 'Painéis visíveis',
       panelWindows: 'Janelas de cota',
       panelWindowsHint: 'Os cartões de cota de 5 horas, semana e ciclo.',
       panelPeriods: 'Totais por período',
@@ -497,7 +502,9 @@ window.__ModuleLoader__.load({
       settingsCategories: 'Categorías de ajustes',
       settingsGeneral: 'General',
       settingsRemote: 'Remoto',
-      settingsPanels: 'Paneles',
+      settingsOptions: 'Opciones',
+      settingsRemoteOptions: 'Lectura remota',
+      settingsPanelOptions: 'Paneles visibles',
       panelWindows: 'Ventanas de cuota',
       panelWindowsHint: 'Las tarjetas de cuota de 5 horas, semana y ciclo.',
       panelPeriods: 'Totales por período',
@@ -663,7 +670,9 @@ window.__ModuleLoader__.load({
       settingsCategories: '设置分类',
       settingsGeneral: '常规',
       settingsRemote: '远程',
-      settingsPanels: '面板',
+      settingsOptions: '选项',
+      settingsRemoteOptions: '远程读取',
+      settingsPanelOptions: '可见面板',
       panelWindows: '配额窗口',
       panelWindowsHint: '5 小时、每周和周期配额卡片。',
       panelPeriods: '周期合计',
@@ -767,6 +776,7 @@ window.__ModuleLoader__.load({
       settingsStatus: { fontSize: 12, color: 'var(--dsw-alias-label-secondary)' },
       settingsError: { margin: 0, fontSize: 12.5, lineHeight: 1.5, color: 'var(--dsw-alias-state-error-primary)' },
       settingsPanel: { display: 'grid', gap: 14, paddingTop: 4 },
+      settingsSubsection: { margin: '6px 0 0', fontSize: 13, lineHeight: 1.4, fontWeight: 600 },
       settingsField: { display: 'grid', gap: 4 },
       settingsLabel: { fontSize: 12.5, color: 'var(--dsw-alias-label-secondary)' },
       settingsHint: { margin: 0, fontSize: 11.5, lineHeight: 1.5, color: 'var(--dsw-alias-label-secondary)' },
@@ -1099,16 +1109,21 @@ window.__ModuleLoader__.load({
     const SETTINGS_TABS = [
       { value: 'general', id: 'token-usage-settings-tab-general', panelId: 'token-usage-settings-panel-general' },
       { value: 'remote', id: 'token-usage-settings-tab-remote', panelId: 'token-usage-settings-panel-remote' },
-      { value: 'panels', id: 'token-usage-settings-tab-panels', panelId: 'token-usage-settings-panel-panels' },
+      { value: 'options', id: 'token-usage-settings-tab-options', panelId: 'token-usage-settings-panel-options' },
     ];
+
+    /** @param {unknown} value */
+    function panelVisibilityFromPanels(panels) {
+      const source = panels !== null && typeof panels === 'object' ? panels : {};
+      const visibility = {};
+      for (const id of PANEL_IDS) visibility[id] = source[id] !== false;
+      return visibility;
+    }
 
     /** @param {unknown} value */
     function panelVisibilityFromValue(value) {
       const section = value !== null && typeof value === 'object' ? value : {};
-      const panels = section.panels !== null && typeof section.panels === 'object' ? section.panels : {};
-      const visibility = {};
-      for (const id of PANEL_IDS) visibility[id] = panels[id] !== false;
-      return visibility;
+      return panelVisibilityFromPanels(section.panels);
     }
 
     /** @param {unknown} value */
@@ -1203,7 +1218,7 @@ window.__ModuleLoader__.load({
     }
 
     /**
-     * Bundle settings page: General, Remote and Panels tabs, staged edits with
+     * Bundle settings page: General, Remote and Options tabs, staged edits with
      * an explicit Save and Restore. The account list, dataDir, remote.credential
      * and remote.baseURL stay YAML-only and are never written from here.
      */
@@ -1288,7 +1303,7 @@ window.__ModuleLoader__.load({
       const tabItems = [
         { value: 'general', label: t('settingsGeneral'), id: SETTINGS_TABS[0].id, panelId: SETTINGS_TABS[0].panelId },
         { value: 'remote', label: t('settingsRemote'), id: SETTINGS_TABS[1].id, panelId: SETTINGS_TABS[1].panelId },
-        { value: 'panels', label: t('settingsPanels'), id: SETTINGS_TABS[2].id, panelId: SETTINGS_TABS[2].panelId },
+        { value: 'options', label: t('settingsOptions'), id: SETTINGS_TABS[2].id, panelId: SETTINGS_TABS[2].panelId },
       ];
 
       const updateDraft = (field, value) => {
@@ -1333,6 +1348,13 @@ window.__ModuleLoader__.load({
             setSnapshot(next);
             setDraft(settingsDraftFromValue(next.value));
             setBaselineRevision(next.revision);
+          }
+          if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+            try {
+              window.dispatchEvent(new Event('token-usage:config-changed'));
+            } catch {
+              /* dispatch is best effort; the panel still reloads on its timer */
+            }
           }
           setMessage('saved');
         } catch {
@@ -1401,13 +1423,6 @@ window.__ModuleLoader__.load({
       const remotePanel = h(
         'div',
         { role: 'tabpanel', id: activeTab.panelId, 'aria-labelledby': activeTab.id, style: styles.settingsPanel },
-        switchField(
-          'token-usage-setting-remote-enabled',
-          t('settingRemoteEnabled'),
-          draft.remoteEnabled,
-          'remoteEnabled',
-          t('settingRemoteEnabledHint'),
-        ),
         textField(
           'token-usage-setting-remote-timeout',
           t('settingRemoteTimeout'),
@@ -1430,13 +1445,6 @@ window.__ModuleLoader__.load({
           600,
           1,
         ),
-        switchField(
-          'token-usage-setting-credits-history',
-          t('settingRemoteCreditsHistory'),
-          draft.remoteCreditsHistory,
-          'remoteCreditsHistory',
-          t('settingRemoteCreditsHistoryHint'),
-        ),
         textField(
           'token-usage-setting-cycles-kept',
           t('settingRemoteCyclesKept'),
@@ -1450,9 +1458,25 @@ window.__ModuleLoader__.load({
         ),
       );
 
-      const panelsPanel = h(
+      const optionsPanel = h(
         'div',
         { role: 'tabpanel', id: activeTab.panelId, 'aria-labelledby': activeTab.id, style: styles.settingsPanel },
+        h('h3', { style: styles.settingsSubsection }, t('settingsRemoteOptions')),
+        switchField(
+          'token-usage-setting-remote-enabled',
+          t('settingRemoteEnabled'),
+          draft.remoteEnabled,
+          'remoteEnabled',
+          t('settingRemoteEnabledHint'),
+        ),
+        switchField(
+          'token-usage-setting-credits-history',
+          t('settingRemoteCreditsHistory'),
+          draft.remoteCreditsHistory,
+          'remoteCreditsHistory',
+          t('settingRemoteCreditsHistoryHint'),
+        ),
+        h('h3', { style: styles.settingsSubsection }, t('settingsPanelOptions')),
         PANEL_IDS.map((id) =>
           switchField(
             `token-usage-setting-panel-${id}`,
@@ -1521,7 +1545,7 @@ window.__ModuleLoader__.load({
           label: t('settingsCategories'),
         }),
         !valid ? h('p', { role: 'alert', style: styles.settingsError }, t('settingsInvalid')) : null,
-        tab === 'general' ? generalPanel : tab === 'remote' ? remotePanel : panelsPanel,
+        tab === 'general' ? generalPanel : tab === 'remote' ? remotePanel : optionsPanel,
         h('p', { style: styles.settingsNote }, t('settingsYamlOnly')),
       ]);
     }
@@ -1530,10 +1554,8 @@ window.__ModuleLoader__.load({
       const t = typeof props.t === 'function' ? props.t : (key) => key;
       const getLocale = typeof props.getLocale === 'function' ? props.getLocale : () => 'en';
       const openSettings = typeof props.openSettings === 'function' ? props.openSettings : () => false;
-      const getConfigForm = typeof props.getConfigForm === 'function' ? props.getConfigForm : () => undefined;
       const locale = String(getLocale() ?? 'en');
       const refreshSeconds = Number(props.refreshSeconds) > 0 ? Number(props.refreshSeconds) : 60;
-      const configForm = getConfigForm();
       const [data, setData] = React.useState(() => (props.initialData !== undefined ? props.initialData : null));
       const [error, setError] = React.useState(null);
       const [loading, setLoading] = React.useState(() => props.initialData === undefined);
@@ -1542,20 +1564,8 @@ window.__ModuleLoader__.load({
       const [tick, setTick] = React.useState(0);
       const [settingsUnavailable, setSettingsUnavailable] = React.useState(false);
       const narrow = useMediaQuery('(max-width: 700px)');
-      const readPanelVisibility = () => {
-        const snapshot =
-          configForm && typeof configForm.getSnapshot === 'function' ? configForm.getSnapshot() : null;
-        return panelVisibilityFromValue(snapshot && snapshot.status === 'ready' ? snapshot.value : undefined);
-      };
-      const [visibility, setVisibility] = React.useState(readPanelVisibility);
+      const visibility = panelVisibilityFromPanels(data?.panels);
       const visible = (id) => visibility[id] !== false;
-
-      React.useEffect(() => {
-        if (configForm === null || configForm === undefined || typeof configForm.subscribe !== 'function') return undefined;
-        const sync = () => setVisibility(readPanelVisibility());
-        sync();
-        return configForm.subscribe(sync);
-      }, [configForm]);
 
       // Which account the page is showing. The saved choice only applies while
       // that account still exists: an adapter removed from the profile must not
@@ -1618,6 +1628,27 @@ window.__ModuleLoader__.load({
           if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', onVisible);
         };
       }, [load, refreshSeconds]);
+
+      React.useEffect(() => {
+        if (typeof window === 'undefined' || typeof window.addEventListener !== 'function') return undefined;
+        let timer = null;
+        const onConfig = () => {
+          if (timer !== null) clearTimeout(timer);
+          // liveConfig caches settings for a short window; read after it expires.
+          timer = setTimeout(() => {
+            timer = null;
+            load();
+          }, 650);
+        };
+        const onAccount = () => setChosen(readSavedAccount());
+        window.addEventListener('token-usage:config-changed', onConfig);
+        window.addEventListener('token-usage:account-changed', onAccount);
+        return () => {
+          if (timer !== null) clearTimeout(timer);
+          window.removeEventListener('token-usage:config-changed', onConfig);
+          window.removeEventListener('token-usage:account-changed', onAccount);
+        };
+      }, [load]);
 
       const scanning = data?.scan?.state === 'running';
       React.useEffect(() => {
@@ -1716,6 +1747,39 @@ window.__ModuleLoader__.load({
         value: item.id,
         label: item.displayName ?? item.id,
       }));
+      const headerActions = h(
+        'div',
+        { style: { display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0, flexWrap: 'nowrap' } },
+        h(
+          Tooltip,
+          { label: t('refresh'), side: 'bottom' },
+          h(Button, {
+            variant: 'ghost',
+            'aria-label': t('refresh'),
+            'data-refresh': true,
+            disabled: loading,
+            icon: h(IconRefreshOutlineRegular, { size: 18 }),
+            onClick: () => {
+              setLoading(true);
+              load();
+            },
+          }),
+        ),
+        h(
+          Tooltip,
+          { label: t('openSettings'), side: 'bottom' },
+          h(Button, {
+            variant: 'ghost',
+            'aria-label': t('openSettings'),
+            'data-plugin-settings-shortcut': true,
+            icon: h(IconSettingsOutlineRegular, { size: 18 }),
+            onClick: () => {
+              if (!openSettings()) setSettingsUnavailable(true);
+              else setSettingsUnavailable(false);
+            },
+          }),
+        ),
+      );
       const rightGroup = h(
         'div',
         {
@@ -1749,34 +1813,7 @@ window.__ModuleLoader__.load({
               clearLabel: t('clearSearch'),
             })
           : null,
-        h(
-          Button,
-          {
-            variant: 'outline',
-            size: 'sm',
-            'data-refresh': true,
-            onClick: () => {
-              setLoading(true);
-              load();
-            },
-          },
-          t('refresh'),
-        ),
-        h(
-          Tooltip,
-          { label: t('openSettings'), side: 'bottom' },
-          h(Button, {
-            variant: 'ghost',
-            size: 'sm',
-            'aria-label': t('openSettings'),
-            'data-plugin-settings-shortcut': true,
-            icon: h(IconSettingsOutlineRegular, { size: 18 }),
-            onClick: () => {
-              if (!openSettings()) setSettingsUnavailable(true);
-              else setSettingsUnavailable(false);
-            },
-          }),
-        ),
+        headerActions,
       );
       const headerStyle = {
         ...styles.header,
@@ -2661,6 +2698,74 @@ window.__ModuleLoader__.load({
       );
     }
 
+    /**
+     * Provider selector in the global sidebar footer. It reads the discovered
+     * accounts from the lightweight health route and shares the same stored
+     * choice as the page picker.
+     */
+    function ProviderFooter(props) {
+      const t = typeof props.t === 'function' ? props.t : (key) => key;
+      const wide = props.wide !== false;
+      const [accounts, setAccounts] = React.useState([]);
+      const [chosen, setChosen] = React.useState(() => readSavedAccount());
+
+      React.useEffect(() => {
+        let cancelled = false;
+        (async () => {
+          try {
+            const response = await fetch('/token-usage/health', {
+              method: 'GET',
+              credentials: 'same-origin',
+              headers: { accept: 'application/json' },
+            });
+            if (!response.ok) return;
+            const body = await response.json();
+            if (!cancelled && Array.isArray(body?.accounts)) {
+              setAccounts(body.accounts.filter((item) => item && typeof item.id === 'string'));
+            }
+          } catch {
+            /* the selector stays absent while the Host is unavailable */
+          }
+        })();
+        return () => {
+          cancelled = true;
+        };
+      }, []);
+
+      if (!wide || accounts.length === 0) return null;
+      const options = accounts.map((item) => ({ value: item.id, label: item.displayName ?? item.id }));
+      const saved = readSavedAccount();
+      const current = options.some((option) => option.value === chosen)
+        ? chosen
+        : options.find((option) => option.value === saved)?.value ?? options[0].value;
+      const choose = (id) => {
+        setChosen(id);
+        saveAccount(id);
+        if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+          try {
+            window.dispatchEvent(new Event('token-usage:account-changed'));
+          } catch {
+            /* the page also reads the saved account on mount */
+          }
+        }
+      };
+      return h(
+        'div',
+        { style: { width: '100%', padding: '0 8px 6px', boxSizing: 'border-box' }, 'data-token-usage-provider': true },
+        h(SearchableSelect, {
+          label: t('provider'),
+          value: current,
+          options,
+          onChange: choose,
+          placeholder: t('chooseProvider'),
+          searchLabel: t('searchProviders'),
+          emptyMessage: t('noProviders'),
+          clearLabel: t('clearSearch'),
+          portal: true,
+        }),
+      );
+    }
+
     function apply(ctx, config) {
       const t = ctx.locale.bind(NS);
       ctx.effect(() => ctx.locale.register(NS, { en, pt, es, zh }), 'token-usage: dictionaries');
@@ -2689,6 +2794,17 @@ window.__ModuleLoader__.load({
           PluginSettings,
         ),
       );
+      ctx.slots.inject('sidebar.footer.action', () =>
+        ctx.slots.register(
+          {
+            name: 'sidebar.footer.action',
+            id: 'token-usage-provider',
+            locale: NS,
+            inject: () => ({}),
+          },
+          ProviderFooter,
+        ),
+      );
       ctx.slots.inject('main', () =>
         ctx.slots.register(
           {
@@ -2702,7 +2818,6 @@ window.__ModuleLoader__.load({
                 refreshSeconds: Number(refreshValue) || 60,
                 openSettings: () => openPluginSettings(ctx, PACKAGE_NAME),
                 getLocale: () => activeLocaleOf(ctx),
-                getConfigForm: () => resolveConfigForm(ctx),
               };
             },
           },
