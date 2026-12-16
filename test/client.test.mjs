@@ -362,6 +362,7 @@ const ALL_PANELS = {
   periods: true,
   purchased: true,
   moat: true,
+  reconciliation: true,
   daily: true,
   models: true,
   cycles: true,
@@ -407,6 +408,7 @@ function settingsSnapshot(overrides = {}) {
         periods: true,
         purchased: true,
         moat: true,
+        reconciliation: true,
         daily: true,
         models: true,
         cycles: true,
@@ -473,11 +475,10 @@ test('the client registers the sidebar entry, settings page and main panel', asy
   const { ctx, registrations, state } = fakeContext({ active: 'pt' });
   exports.apply(ctx, { refreshSeconds: 60 });
 
-  assert.equal(registrations.length, 4);
+  assert.equal(registrations.length, 3);
   const panel = findRegistration(registrations, 'main');
   const icon = findRegistration(registrations, 'sidebar.panellist');
   const settings = findRegistration(registrations, 'plugins.bundle.config');
-  const footer = findRegistration(registrations, 'sidebar.footer.action');
 
   assert.equal(panel.options.key, 'token-usage');
   assert.equal(panel.options.locale, 'token-usage');
@@ -497,9 +498,7 @@ test('the client registers the sidebar entry, settings page and main panel', asy
   assert.equal(settings.options.locale, 'token-usage');
   assert.equal(typeof settings.options.inject, 'function');
   assert.equal(typeof settings.options.inject().getConfigForm, 'function');
-  assert.equal(footer.options.id, 'token-usage-provider');
-  assert.equal(footer.options.locale, 'token-usage');
-  assert.equal(typeof footer.options.inject, 'function');
+  assert.equal(registrations.some((item) => item.name === 'sidebar.footer.action'), false);
 
   const injected = panel.options.inject();
   assert.equal(injected.refreshSeconds, 60);
@@ -979,7 +978,7 @@ test('the settings Options tab edits all independent switches', async () => {
   assert.ok(textOf(panel).includes('Visible panels'));
 
   const switches = findAllByType(panel, primitives.Switch);
-  assert.equal(switches.length, 9);
+  assert.equal(switches.length, 10);
   assert.deepEqual(switches.map((item) => item.props.label), [
     'Read from the provider API',
     'Keep credit history',
@@ -987,13 +986,14 @@ test('the settings Options tab edits all independent switches', async () => {
     'Period totals',
     'Purchased credit',
     'MOAT membership',
+    'Today reconciliation',
     '30-day series',
     'Model table',
     'Cycle history',
   ]);
   assert.ok(switches.every((item) => item.props.checked === true), 'all switches start on');
 
-  switches[6].props.onChange(false);
+  switches[7].props.onChange(false);
   tree = harness.rerender();
   const save = findFirst(tree, (node) => node.props?.['data-settings-save'] === true);
   await save.props.onClick();
@@ -1237,48 +1237,44 @@ test('visible panels with no data show the no-data state instead of an empty bod
   harness.unmount();
 });
 
-test('the sidebar footer switches the active provider and remembers it', async () => {
-  const { exports, harness, storage, window } = await loadClient();
-  const originalFetch = globalThis.fetch;
-  globalThis.fetch = async () => ({
-    ok: true,
-    status: 200,
-    async json() {
-      return {
-        accounts: [
-          { id: 'command-code', displayName: 'Command Code' },
-          { id: 'opencode-go', displayName: 'OpenCode Go' },
-        ],
-      };
-    },
-  });
-  try {
-    const { ctx, registrations } = fakeContext({ active: 'en' });
-    exports.apply(ctx, {});
-    const footer = findRegistration(registrations, 'sidebar.footer.action');
-    const t = ctx.locale.bind('token-usage');
-    let tree = renderSlot(harness, footer, t, { wide: true });
-    harness.flushEffects();
-    await new Promise((resolve) => setImmediate(resolve));
-    tree = harness.rerender();
+test('the today reconciliation line is a panel with its own switch', async () => {
+  const first = await loadClient();
+  const firstContext = fakeContext({ active: 'en' });
+  first.exports.apply(firstContext.ctx, {});
+  const firstPanel = findRegistration(firstContext.registrations, 'main');
+  const firstT = firstContext.ctx.locale.bind('token-usage');
+  const account = fixtureAccount('command-code', 'Command Code');
+  account.reconciliation = { date: '2026-12-15', providerUsd: 4, localUsd: 3 };
+  const visiblePayload = fixturePayload([account]);
+  visiblePayload.panels = { ...ALL_PANELS };
+  let tree = renderSlot(first.harness, firstPanel, firstT, { initialData: visiblePayload });
+  assert.ok(panelIdsOf(tree).includes('reconciliation'));
+  assert.ok(textOf(tree).includes('Today: provider'));
+  first.harness.unmount();
 
-    const select = walk(tree, (node) => node.type?.name === 'SearchableSelect')[0];
-    assert.ok(select, 'the provider select is rendered in the sidebar');
-    assert.deepEqual(select.props.options, [
-      { value: 'command-code', label: 'Command Code' },
-      { value: 'opencode-go', label: 'OpenCode Go' },
-    ]);
-    assert.equal(select.props.value, 'command-code');
-    select.props.onChange('opencode-go');
-    assert.equal(storage.get('token-usage:account'), 'opencode-go');
-    assert.ok(window.dispatched.includes('token-usage:account-changed'));
+  const second = await loadClient();
+  const secondContext = fakeContext({ active: 'en' });
+  second.exports.apply(secondContext.ctx, {});
+  const secondPanel = findRegistration(secondContext.registrations, 'main');
+  const secondT = secondContext.ctx.locale.bind('token-usage');
+  const hiddenPayload = fixturePayload([account]);
+  hiddenPayload.panels = { ...ALL_PANELS, reconciliation: false };
+  tree = renderSlot(second.harness, secondPanel, secondT, { initialData: hiddenPayload });
+  assert.equal(panelIdsOf(tree).includes('reconciliation'), false);
+  assert.ok(!textOf(tree).includes('Today: provider'));
+  second.harness.unmount();
 
-    tree = harness.render(footer.component, { ...footer.options.inject(), t, wide: false });
-    assert.equal(tree, null, 'the selector stays out of the collapsed rail');
-    harness.unmount();
-  } finally {
-    globalThis.fetch = originalFetch;
-  }
+  const third = await loadClient();
+  const thirdContext = fakeContext({ active: 'en' });
+  third.exports.apply(thirdContext.ctx, {});
+  const thirdPanel = findRegistration(thirdContext.registrations, 'main');
+  const thirdT = thirdContext.ctx.locale.bind('token-usage');
+  const emptyAccount = fixtureAccount('command-code', 'Command Code');
+  const emptyPayload = fixturePayload([emptyAccount]);
+  emptyPayload.panels = { ...Object.fromEntries(Object.keys(ALL_PANELS).map((id) => [id, false])), reconciliation: true };
+  tree = renderSlot(third.harness, thirdPanel, thirdT, { initialData: emptyPayload });
+  assert.ok(textOf(tree).includes('No visible panel has data for this account.'));
+  third.harness.unmount();
 });
 
 test('the settings page shows localized unavailable and read-only states', async () => {

@@ -4,6 +4,18 @@ Every release is an annotated tag `v<version>` with a GitHub Release whose notes
 come from the matching section of this file. The profile pins
 `github:owner/repo#v<version>`, so the running code is always a named release.
 
+## 1.6.1 — 2026-12-16
+
+- **Provider selector in the usage page.** The selector added in 1.6.0 left the
+  global DSH sidebar footer and now lives only in the usage page header, with the
+  same `token-usage:account` preference and the `SearchableSelect` control. The
+  plugin no longer registers a `sidebar.footer.action` slot or dispatches the
+  account change event.
+- **Today reconciliation panel switch.** The today provider versus local
+  estimate line is now the `reconciliation` panel, with its own switch in
+  **Options > Visible panels** and a field in the summary `panels` payload.
+  Every visible data block on the usage page now has a matching switch.
+
 ## 1.6.0 — 2026-12-16
 
 - **Panel visibility from the summary.** The Host summary now carries the
