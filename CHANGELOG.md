@@ -4,6 +4,22 @@ Every release is an annotated tag `v<version>` with a GitHub Release whose notes
 come from the matching section of this file. The profile pins
 `github:owner/repo#v<version>`, so the running code is always a named release.
 
+## 1.4.0 — 2026-12-16
+
+- **Panel visibility.** The bundle settings page gains a Panels tab with seven
+  native switches: quota windows, period totals, purchased credit, MOAT, the
+  30-day series, the model table and the cycle history. Values live under
+  `panels` as volatile booleans and default to visible. The main panel
+  subscribes to the `configForms` namespace, so a save applies without a
+  reload. The header, provider picker, errors, scan state, empty state and
+  footer notes stay visible. When every content panel is hidden, the page
+  shows a localized message and keeps the settings gear.
+- **MOAT scope.** The MOAT card renders only for the Command Code account.
+- **Pricing builder path.** `scripts/build-pricing.mjs` now reads the moved
+  registry at `/app/data/internal-info/dsh-command-code-models/data/registry.json`
+  while still accepting `--source`. The regenerated Command Code profile
+  records the current path and preserves the MOAT section.
+
 ## 1.3.2 — 2026-12-16
 
 - **Volatile config handling.** Marking the settings fields volatile made the
