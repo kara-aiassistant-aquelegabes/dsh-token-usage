@@ -3,11 +3,11 @@
   "account": "command-code",
   "currency": "USD",
   "unit": 1000000,
-  "generatedAt": "2026-12-09T15:38:21.686Z",
+  "generatedAt": "2026-12-16T16:53:53.808Z",
   "source": {
     "kind": "archive",
-    "path": "/app/data/command-code/data/registry.json",
-    "models": 114
+    "path": "/app/data/internal-info/dsh-command-code-models/data/registry.json",
+    "models": 118
   },
   "membership": {
     "id": "moat",
@@ -45,7 +45,7 @@
       "multiplier": 0,
       "deal": "Free"
     },
-    "stealth/tinsel-alpha:free": {
+    "stealth/crux-alpha:free": {
       "input": 0,
       "output": 0,
       "cacheRead": 0,
@@ -86,6 +86,26 @@
       "deal": "Free"
     },
     "reflection/beam-contributor:free": {
+      "input": 0,
+      "output": 0,
+      "cacheRead": 0,
+      "cacheWrite": null,
+      "tiers": [
+        {
+          "maxPromptTokens": null,
+          "rates": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": null
+          }
+        }
+      ],
+      "peak": null,
+      "multiplier": 0,
+      "deal": "Free"
+    },
+    "meta/muse-ember-1.1:free": {
       "input": 0,
       "output": 0,
       "cacheRead": 0,
@@ -843,17 +863,17 @@
       "multiplier": 1
     },
     "deepseek/deepseek-v4.1-flash-ultrafast": {
-      "input": 2.4,
-      "output": 9.6,
-      "cacheRead": 0.048,
+      "input": 1.2,
+      "output": 4.8,
+      "cacheRead": 0.024,
       "cacheWrite": null,
       "tiers": [
         {
           "maxPromptTokens": null,
           "rates": {
-            "input": 2.4,
-            "output": 9.6,
-            "cacheRead": 0.048,
+            "input": 1.2,
+            "output": 4.8,
+            "cacheRead": 0.024,
             "cacheWrite": null
           }
         }
@@ -1615,6 +1635,34 @@
       "peak": null,
       "multiplier": 1
     },
+    "gpt-6.3-astra": {
+      "input": 8,
+      "output": 40,
+      "cacheRead": 0.4,
+      "cacheWrite": 10,
+      "tiers": [
+        {
+          "maxPromptTokens": 272000,
+          "rates": {
+            "input": 8,
+            "output": 40,
+            "cacheRead": 0.4,
+            "cacheWrite": 10
+          }
+        },
+        {
+          "maxPromptTokens": null,
+          "rates": {
+            "input": 16,
+            "output": 60,
+            "cacheRead": 0.8,
+            "cacheWrite": 20
+          }
+        }
+      ],
+      "peak": null,
+      "multiplier": 1
+    },
     "gpt-6.2-astra": {
       "input": 8,
       "output": 40,
@@ -2152,6 +2200,25 @@
       "peak": null,
       "multiplier": 1
     },
+    "meta/muse-ember-1.1": {
+      "input": 0.07,
+      "output": 0.35,
+      "cacheRead": 0.002,
+      "cacheWrite": null,
+      "tiers": [
+        {
+          "maxPromptTokens": null,
+          "rates": {
+            "input": 0.07,
+            "output": 0.35,
+            "cacheRead": 0.002,
+            "cacheWrite": null
+          }
+        }
+      ],
+      "peak": null,
+      "multiplier": 1
+    },
     "meta/muse-ember": {
       "input": 0.1,
       "output": 0.5,
@@ -2397,6 +2464,26 @@
       ],
       "peak": null,
       "multiplier": 1
+    },
+    "subquadratic/subq-savant-1.4:free": {
+      "input": 0,
+      "output": 0,
+      "cacheRead": 0,
+      "cacheWrite": null,
+      "tiers": [
+        {
+          "maxPromptTokens": null,
+          "rates": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": null
+          }
+        }
+      ],
+      "peak": null,
+      "multiplier": 0,
+      "deal": "Free"
     },
     "subquadratic/subq-savant-1.4": {
       "input": 0.1,
