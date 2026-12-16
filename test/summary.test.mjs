@@ -425,6 +425,7 @@ test('the summary carries normalized panel visibility from the config', () => {
     periods: true,
     purchased: true,
     moat: true,
+    reconciliation: true,
     daily: false,
     models: false,
     cycles: true,

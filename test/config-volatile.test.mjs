@@ -22,6 +22,7 @@ const volatileBlocks = [
   ['panels.periods', /periods:\s*z\.boolean\(\)[^\n]*\.volatile\(\)/],
   ['panels.purchased', /purchased:\s*z\.boolean\(\)[^\n]*\.volatile\(\)/],
   ['panels.moat', /moat:\s*z\.boolean\(\)[^\n]*\.volatile\(\)/],
+  ['panels.reconciliation', /reconciliation:\s*z\.boolean\(\)[^\n]*\.volatile\(\)/],
   ['panels.daily', /daily:\s*z\.boolean\(\)[^\n]*\.volatile\(\)/],
   ['panels.models', /models:\s*z\.boolean\(\)[^\n]*\.volatile\(\)/],
   ['panels.cycles', /cycles:\s*z\.boolean\(\)[^\n]*\.volatile\(\)/],
