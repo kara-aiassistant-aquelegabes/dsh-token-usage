@@ -32,6 +32,16 @@ window.__ModuleLoader__.load({
     const PANEL_ID = 'token-usage';
     const CONFIG_NAMESPACE = 'token-usage';
     const ROUTE = '/token-usage/summary';
+    const PANEL_IDS = ['windows', 'periods', 'purchased', 'moat', 'daily', 'models', 'cycles'];
+    const PANEL_COPY = {
+      windows: { label: 'panelWindows', hint: 'panelWindowsHint' },
+      periods: { label: 'panelPeriods', hint: 'panelPeriodsHint' },
+      purchased: { label: 'panelPurchased', hint: 'panelPurchasedHint' },
+      moat: { label: 'panelMoat', hint: 'panelMoatHint' },
+      daily: { label: 'panelDaily', hint: 'panelDailyHint' },
+      models: { label: 'panelModels', hint: 'panelModelsHint' },
+      cycles: { label: 'panelCycles', hint: 'panelCyclesHint' },
+    };
 
     const en = {
       panel: 'Usage',
@@ -149,6 +159,22 @@ window.__ModuleLoader__.load({
       settingsCategories: 'Settings categories',
       settingsGeneral: 'General',
       settingsRemote: 'Remote',
+      settingsPanels: 'Panels',
+      panelWindows: 'Quota windows',
+      panelWindowsHint: 'The 5-hour, weekly and cycle quota cards.',
+      panelPeriods: 'Period totals',
+      panelPeriodsHint: 'The today, last 7 days, cycle and all-time cards.',
+      panelPurchased: 'Purchased credit',
+      panelPurchasedHint: 'The bought credit balance and how much of the cycle it paid.',
+      panelMoat: 'MOAT membership',
+      panelMoatHint: 'The estimated membership saving against the list price.',
+      panelDaily: '30-day series',
+      panelDailyHint: 'The bar chart and the selected-day detail.',
+      panelModels: 'Model table',
+      panelModelsHint: 'The per-model breakdown and the period tabs.',
+      panelCycles: 'Cycle history',
+      panelCyclesHint: 'The cycle history kept by this plugin.',
+      panelsAllHidden: 'All panels are hidden. Open settings to show them again.',
       settingsYamlOnly: 'Accounts, dataDir, remote.credential and remote.baseURL are edited in the bundle YAML only and stay out of this form.',
       settingTimeZone: 'Time zone',
       settingTimeZoneHint: 'Time zone for the day, week and month buckets, for example America/Sao_Paulo.',
@@ -292,6 +318,22 @@ window.__ModuleLoader__.load({
       settingsCategories: 'Categorias das configurações',
       settingsGeneral: 'Geral',
       settingsRemote: 'Remoto',
+      settingsPanels: 'Painéis',
+      panelWindows: 'Janelas de cota',
+      panelWindowsHint: 'Os cartões de cota de 5 horas, semana e ciclo.',
+      panelPeriods: 'Totais por período',
+      panelPeriodsHint: 'Os cartões de hoje, últimos 7 dias, ciclo e tudo.',
+      panelPurchased: 'Crédito comprado',
+      panelPurchasedHint: 'O saldo de crédito comprado e quanto do ciclo ele pagou.',
+      panelMoat: 'Assinatura MOAT',
+      panelMoatHint: 'A economia estimada da assinatura contra a tarifa de lista.',
+      panelDaily: 'Série de 30 dias',
+      panelDailyHint: 'O gráfico de barras e o detalhe do dia selecionado.',
+      panelModels: 'Tabela de modelos',
+      panelModelsHint: 'A quebra por modelo e as abas de período.',
+      panelCycles: 'Histórico de ciclos',
+      panelCyclesHint: 'O histórico de ciclos guardado por este plugin.',
+      panelsAllHidden: 'Todos os painéis estão ocultos. Abra as configurações para mostrá-los de novo.',
       settingsYamlOnly: 'Contas, dataDir, remote.credential e remote.baseURL são editados só no YAML do bundle e ficam fora deste formulário.',
       settingTimeZone: 'Fuso horário',
       settingTimeZoneHint: 'Fuso horário dos blocos de dia, semana e mês, por exemplo America/Sao_Paulo.',
@@ -435,6 +477,22 @@ window.__ModuleLoader__.load({
       settingsCategories: 'Categorías de ajustes',
       settingsGeneral: 'General',
       settingsRemote: 'Remoto',
+      settingsPanels: 'Paneles',
+      panelWindows: 'Ventanas de cuota',
+      panelWindowsHint: 'Las tarjetas de cuota de 5 horas, semana y ciclo.',
+      panelPeriods: 'Totales por período',
+      panelPeriodsHint: 'Las tarjetas de hoy, últimos 7 días, ciclo y todo.',
+      panelPurchased: 'Crédito comprado',
+      panelPurchasedHint: 'El saldo de crédito comprado y cuánto del ciclo pagó.',
+      panelMoat: 'Membresía MOAT',
+      panelMoatHint: 'El ahorro estimado de la membresía frente al precio de lista.',
+      panelDaily: 'Serie de 30 días',
+      panelDailyHint: 'El gráfico de barras y el detalle del día seleccionado.',
+      panelModels: 'Tabla de modelos',
+      panelModelsHint: 'El desglose por modelo y las pestañas de periodo.',
+      panelCycles: 'Historial de ciclos',
+      panelCyclesHint: 'El historial de ciclos guardado por este plugin.',
+      panelsAllHidden: 'Todos los paneles están ocultos. Abre los ajustes para mostrarlos de nuevo.',
       settingsYamlOnly: 'Las cuentas, dataDir, remote.credential y remote.baseURL se editan solo en el YAML del bundle y quedan fuera de este formulario.',
       settingTimeZone: 'Zona horaria',
       settingTimeZoneHint: 'Zona horaria para los bloques de día, semana y mes, por ejemplo America/Sao_Paulo.',
@@ -578,6 +636,22 @@ window.__ModuleLoader__.load({
       settingsCategories: '设置分类',
       settingsGeneral: '常规',
       settingsRemote: '远程',
+      settingsPanels: '面板',
+      panelWindows: '配额窗口',
+      panelWindowsHint: '5 小时、每周和周期配额卡片。',
+      panelPeriods: '周期合计',
+      panelPeriodsHint: '今天、最近 7 天、周期和全部卡片。',
+      panelPurchased: '按需额度',
+      panelPurchasedHint: '购买的额度余额及其在本周期支付的比例。',
+      panelMoat: 'MOAT 会员',
+      panelMoatHint: '相对于标价的会员节省估算。',
+      panelDaily: '30 天走势',
+      panelDailyHint: '柱状图和选中日期的明细。',
+      panelModels: '模型明细',
+      panelModelsHint: '按模型的明细和周期选项卡。',
+      panelCycles: '周期历史',
+      panelCyclesHint: '此插件保留的周期历史。',
+      panelsAllHidden: '所有面板均已隐藏。打开设置重新显示。',
       settingsYamlOnly: '账户、dataDir、remote.credential 和 remote.baseURL 只能在 bundle 的 YAML 中编辑，不在此表单中。',
       settingTimeZone: '时区',
       settingTimeZoneHint: '用于按日、周、月分组的时区，例如 America/Sao_Paulo。',
@@ -997,7 +1071,17 @@ window.__ModuleLoader__.load({
     const SETTINGS_TABS = [
       { value: 'general', id: 'token-usage-settings-tab-general', panelId: 'token-usage-settings-panel-general' },
       { value: 'remote', id: 'token-usage-settings-tab-remote', panelId: 'token-usage-settings-panel-remote' },
+      { value: 'panels', id: 'token-usage-settings-tab-panels', panelId: 'token-usage-settings-panel-panels' },
     ];
+
+    /** @param {unknown} value */
+    function panelVisibilityFromValue(value) {
+      const section = value !== null && typeof value === 'object' ? value : {};
+      const panels = section.panels !== null && typeof section.panels === 'object' ? section.panels : {};
+      const visibility = {};
+      for (const id of PANEL_IDS) visibility[id] = panels[id] !== false;
+      return visibility;
+    }
 
     /** @param {unknown} value */
     function settingsDraftFromValue(value) {
@@ -1011,6 +1095,7 @@ window.__ModuleLoader__.load({
         remoteCacheSeconds: typeof remote.cacheSeconds === 'number' ? String(remote.cacheSeconds) : '',
         remoteCreditsHistory: remote.creditsHistory !== false,
         remoteCyclesKept: typeof remote.cyclesKept === 'number' ? String(remote.cyclesKept) : '',
+        panels: panelVisibilityFromValue(section),
       };
     }
 
@@ -1043,7 +1128,8 @@ window.__ModuleLoader__.load({
         a.remoteTimeoutMs === b.remoteTimeoutMs &&
         a.remoteCacheSeconds === b.remoteCacheSeconds &&
         a.remoteCreditsHistory === b.remoteCreditsHistory &&
-        a.remoteCyclesKept === b.remoteCyclesKept
+        a.remoteCyclesKept === b.remoteCyclesKept &&
+        PANEL_IDS.every((id) => (a.panels[id] !== false) === (b.panels[id] !== false))
       );
     }
 
@@ -1078,12 +1164,19 @@ window.__ModuleLoader__.load({
       if (cyclesKept !== undefined && cyclesKept !== (remote.cyclesKept !== undefined ? remote.cyclesKept : 24)) {
         ops.push({ op: 'set', path: ['remote', 'cyclesKept'], value: cyclesKept });
       }
+      const panels = section.panels !== null && typeof section.panels === 'object' ? section.panels : {};
+      for (const id of PANEL_IDS) {
+        const value = draft.panels[id] !== false;
+        if (value !== (panels[id] !== false)) {
+          ops.push({ op: 'set', path: ['panels', id], value });
+        }
+      }
       return ops;
     }
 
     /**
-     * Bundle settings page: General and Remote tabs, staged edits with an
-     * explicit Save and Restore. The account list, dataDir, remote.credential
+     * Bundle settings page: General, Remote and Panels tabs, staged edits with
+     * an explicit Save and Restore. The account list, dataDir, remote.credential
      * and remote.baseURL stay YAML-only and are never written from here.
      */
     function PluginSettings(props) {
@@ -1167,11 +1260,19 @@ window.__ModuleLoader__.load({
       const tabItems = [
         { value: 'general', label: t('settingsGeneral'), id: SETTINGS_TABS[0].id, panelId: SETTINGS_TABS[0].panelId },
         { value: 'remote', label: t('settingsRemote'), id: SETTINGS_TABS[1].id, panelId: SETTINGS_TABS[1].panelId },
+        { value: 'panels', label: t('settingsPanels'), id: SETTINGS_TABS[2].id, panelId: SETTINGS_TABS[2].panelId },
       ];
 
       const updateDraft = (field, value) => {
         setMessage(null);
         setDraft((current) => (current === null ? current : { ...current, [field]: value }));
+      };
+
+      const updatePanel = (id, value) => {
+        setMessage(null);
+        setDraft((current) =>
+          current === null ? current : { ...current, panels: { ...current.panels, [id]: value } },
+        );
       };
 
       const restore = () => {
@@ -1240,7 +1341,7 @@ window.__ModuleLoader__.load({
             label,
             disabled,
             describedBy: hintId,
-            onChange: (next) => updateDraft(field, next),
+            onChange: (next) => (typeof field === 'function' ? field(next) : updateDraft(field, next)),
           }),
           h('p', { id: hintId, style: styles.settingsHint }, hint),
         );
@@ -1321,6 +1422,20 @@ window.__ModuleLoader__.load({
         ),
       );
 
+      const panelsPanel = h(
+        'div',
+        { role: 'tabpanel', id: activeTab.panelId, 'aria-labelledby': activeTab.id, style: styles.settingsPanel },
+        PANEL_IDS.map((id) =>
+          switchField(
+            `token-usage-setting-panel-${id}`,
+            t(PANEL_COPY[id].label),
+            draft.panels[id] !== false,
+            (next) => updatePanel(id, next),
+            t(PANEL_COPY[id].hint),
+          ),
+        ),
+      );
+
       return root([
         h(
           'div',
@@ -1378,7 +1493,7 @@ window.__ModuleLoader__.load({
           label: t('settingsCategories'),
         }),
         !valid ? h('p', { role: 'alert', style: styles.settingsError }, t('settingsInvalid')) : null,
-        tab === 'general' ? generalPanel : remotePanel,
+        tab === 'general' ? generalPanel : tab === 'remote' ? remotePanel : panelsPanel,
         h('p', { style: styles.settingsNote }, t('settingsYamlOnly')),
       ]);
     }
@@ -1387,8 +1502,10 @@ window.__ModuleLoader__.load({
       const t = typeof props.t === 'function' ? props.t : (key) => key;
       const getLocale = typeof props.getLocale === 'function' ? props.getLocale : () => 'en';
       const openSettings = typeof props.openSettings === 'function' ? props.openSettings : () => false;
+      const getConfigForm = typeof props.getConfigForm === 'function' ? props.getConfigForm : () => undefined;
       const locale = String(getLocale() ?? 'en');
       const refreshSeconds = Number(props.refreshSeconds) > 0 ? Number(props.refreshSeconds) : 60;
+      const configForm = getConfigForm();
       const [data, setData] = React.useState(() => (props.initialData !== undefined ? props.initialData : null));
       const [error, setError] = React.useState(null);
       const [loading, setLoading] = React.useState(() => props.initialData === undefined);
@@ -1397,6 +1514,20 @@ window.__ModuleLoader__.load({
       const [tick, setTick] = React.useState(0);
       const [settingsUnavailable, setSettingsUnavailable] = React.useState(false);
       const narrow = useMediaQuery('(max-width: 700px)');
+      const readPanelVisibility = () => {
+        const snapshot =
+          configForm && typeof configForm.getSnapshot === 'function' ? configForm.getSnapshot() : null;
+        return panelVisibilityFromValue(snapshot && snapshot.status === 'ready' ? snapshot.value : undefined);
+      };
+      const [visibility, setVisibility] = React.useState(readPanelVisibility);
+      const visible = (id) => visibility[id] !== false;
+
+      React.useEffect(() => {
+        if (configForm === null || configForm === undefined || typeof configForm.subscribe !== 'function') return undefined;
+        const sync = () => setVisibility(readPanelVisibility());
+        sync();
+        return configForm.subscribe(sync);
+      }, [configForm]);
 
       // Which account the page is showing. The saved choice only applies while
       // that account still exists: an adapter removed from the profile must not
@@ -1674,7 +1805,10 @@ window.__ModuleLoader__.load({
       const days = account?.days ?? [];
       // The day picked in the chart wins over the period tabs; picking one again
       // clears it, and so does the "show period" button.
-      const dayEntry = selectedDay === null ? null : days.find((item) => item.date === selectedDay) ?? null;
+      const dayEntry =
+        selectedDay === null || visible('daily') === false
+          ? null
+          : days.find((item) => item.date === selectedDay) ?? null;
       const models =
         dayEntry !== null ? (Array.isArray(dayEntry.models) ? dayEntry.models : []) : account?.modelsByPeriod?.[period] ?? [];
       const tableLabel = dayEntry !== null ? fullDay(dayEntry.date) : t('period');
@@ -1688,6 +1822,7 @@ window.__ModuleLoader__.load({
             { id: 'all', label: t('all'), value: periods.all },
           ]
         : [];
+      const anyPanelVisible = PANEL_IDS.some((id) => visible(id));
 
       return h(
         'section',
@@ -1706,12 +1841,15 @@ window.__ModuleLoader__.load({
               : null,
             account === null || account.requests === 0
               ? h('div', { style: styles.empty }, t('noUsage'))
-              : h(
+              : !anyPanelVisible
+                ? h('div', { style: styles.empty, 'data-panels-all-hidden': true }, t('panelsAllHidden'))
+                : h(
                   React.Fragment,
                   null,
-                  h(
+                  visible('windows')
+                    ? h(
                     'div',
-                    { style: styles.grid3 },
+                    { style: styles.grid3, 'data-panel': 'windows' },
                     (account.windows ?? []).map((window) => {
                       const ratio = window.capUsd > 0 ? Math.min(1, window.usedUsd / window.capUsd) : 0;
                       const color =
@@ -1764,10 +1902,12 @@ window.__ModuleLoader__.load({
                         ),
                       );
                     }),
-                  ),
-                  h(
+                  )
+                    : null,
+                  visible('periods')
+                    ? h(
                     'div',
-                    { style: styles.grid4 },
+                    { style: styles.grid4, 'data-panel': 'periods' },
                     periodsCards.map((item) =>
                       h(
                         'div',
@@ -1789,9 +1929,10 @@ window.__ModuleLoader__.load({
                         ),
                       ),
                     ),
-                  ),
-                  h(PurchasedCard, { t, account, money, percent }),
-                  h(MoatCard, { t, account, money, percent, narrow }),
+                  )
+                    : null,
+                  visible('purchased') ? h(PurchasedCard, { t, account, money, percent }) : null,
+                  visible('moat') ? h(MoatCard, { t, account, money, percent, narrow }) : null,
                   account.reconciliation
                     ? h(
                         'p',
@@ -1802,9 +1943,10 @@ window.__ModuleLoader__.load({
                         }),
                       )
                     : null,
-                  h(
+                  visible('daily')
+                    ? h(
                     'div',
-                    { style: styles.section },
+                    { style: styles.section, 'data-panel': 'daily' },
                     h(
                       'div',
                       {
@@ -1831,8 +1973,9 @@ window.__ModuleLoader__.load({
                       selected: selectedDay,
                       onSelect: (date) => setSelectedDay((current) => (current === date ? null : date)),
                     }),
-                  ),
-                  dayEntry !== null
+                  )
+                    : null,
+                  visible('daily') && dayEntry !== null
                     ? h(
                         'div',
                         { style: styles.section },
@@ -1855,9 +1998,10 @@ window.__ModuleLoader__.load({
                         }),
                       )
                     : null,
-                  h(
+                  visible('models')
+                    ? h(
                     'div',
-                    { style: styles.section },
+                    { style: styles.section, 'data-panel': 'models' },
                     h(
                       'div',
                       {
@@ -1914,8 +2058,9 @@ window.__ModuleLoader__.load({
                             narrow,
                           }),
                     ),
-                  ),
-                  h(CyclesSection, { t, account, money, stamp, day, narrow }),
+                  )
+                    : null,
+                  visible('cycles') ? h(CyclesSection, { t, account, money, stamp, day, narrow }) : null,
                 ),
             h(
               'div',
@@ -2167,7 +2312,7 @@ window.__ModuleLoader__.load({
       if (share !== null && share > 0) rows.push(h('span', null, t('purchasedShare', { value: percent(share) })));
       return h(
         'div',
-        { style: styles.card, 'data-purchased': true },
+        { style: styles.card, 'data-purchased': true, 'data-panel': 'purchased' },
         h('div', { style: styles.cardLabel }, t('purchasedTitle')),
         h(
           'div',
@@ -2192,13 +2337,15 @@ window.__ModuleLoader__.load({
      */
     function MoatCard(props) {
       const { t, account, money, percent } = props;
+      // The membership price list belongs to Command Code only.
+      if (account?.adapter !== 'command-code') return null;
       const moat = account?.moat;
       if (moat === null || moat === undefined || moat.membership === null) return null;
       const estimate = moat.estimate ?? {};
       const applied = moat.applied === 'provider';
       return h(
         'div',
-        { style: styles.card, 'data-moat': true },
+        { style: styles.card, 'data-moat': true, 'data-panel': 'moat' },
         h(
           'div',
           { style: { display: 'flex', justifyContent: 'space-between', gap: 10, alignItems: 'baseline' } },
@@ -2252,7 +2399,7 @@ window.__ModuleLoader__.load({
       const cell = (content, key) => h('td', { key, style: styles.td }, content);
       return h(
         'div',
-        { style: styles.section, 'data-cycles': true },
+        { style: styles.section, 'data-cycles': true, 'data-panel': 'cycles' },
         h(
           'div',
           { style: { ...styles.sectionHead, flexDirection: narrow ? 'column' : 'row', alignItems: narrow ? 'flex-start' : 'baseline', gap: narrow ? 2 : 10 } },
@@ -2427,6 +2574,7 @@ window.__ModuleLoader__.load({
                 refreshSeconds: Number(refreshValue) || 60,
                 openSettings: () => openPluginSettings(ctx, PACKAGE_NAME),
                 getLocale: () => activeLocaleOf(ctx),
+                getConfigForm: () => resolveConfigForm(ctx),
               };
             },
           },

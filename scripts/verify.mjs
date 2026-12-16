@@ -11,6 +11,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const PANEL_IDS = ['windows', 'periods', 'purchased', 'moat', 'daily', 'models', 'cycles'];
 const failures = [];
 const warnings = [];
 const checks = [];
@@ -148,6 +149,20 @@ const ledgerSource = fs.readFileSync(path.join(ROOT, 'lib/credits-ledger.js'), '
 check('the credit history never stores a credential', !/api[_-]?key|bearer/i.test(ledgerSource));
 const patchSource = fs.readFileSync(path.join(ROOT, 'cordis.patch.yml'), 'utf8');
 check('the patch still names no credential or provider host', !/COMMAND_CODE|api\.commandcode|sk-/.test(patchSource));
+
+// 1.4: per-panel visibility switches.
+const configSource = fs.readFileSync(path.join(ROOT, 'lib/config.js'), 'utf8');
+check(
+  'config exposes the seven panel switches as volatile',
+  PANEL_IDS.every((id) => new RegExp(`${id}:\\s*z\\.boolean\\(\\)[^\\n]*\\.volatile\\(\\)`).test(configSource)),
+);
+check('client registers the Panels settings tab', client.includes("value: 'panels'") && client.includes('token-usage-settings-tab-panels'));
+check(
+  'client gates every panel section',
+  PANEL_IDS.every((id) => client.includes(`'data-panel': '${id}'`)),
+);
+check('client has an all-panels-hidden message', client.includes('panelsAllHidden'));
+check('MOAT card is exclusive to Command Code', client.includes("account?.adapter !== 'command-code'"));
 
 console.log(`${checks.length} checagens, ${failures.length} falha(s), ${warnings.length} aviso(s)`);
 for (const warning of warnings) console.log(`aviso: ${warning}`);
