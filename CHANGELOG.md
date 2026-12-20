@@ -4,6 +4,99 @@ Every release is an annotated tag `v<version>` with a GitHub Release whose notes
 come from the matching section of this file. The profile pins
 `github:owner/repo#v<version>`, so the running code is always a named release.
 
+## 1.6.1 — 2026-12-16
+
+- **Provider selector in the usage page.** The selector added in 1.6.0 left the
+  global DSH sidebar footer and now lives only in the usage page header, with the
+  same `token-usage:account` preference and the `SearchableSelect` control. The
+  plugin no longer registers a `sidebar.footer.action` slot or dispatches the
+  account change event.
+- **Today reconciliation panel switch.** The today provider versus local
+  estimate line is now the `reconciliation` panel, with its own switch in
+  **Options > Visible panels** and a field in the summary `panels` payload.
+  Every visible data block on the usage page now has a matching switch.
+
+## 1.6.0 — 2026-12-16
+
+- **Panel visibility from the summary.** The Host summary now carries the
+  normalized `panels` flags, read from the live configuration. The usage panel
+  hides sections from that payload and reloads after a settings save emits the
+  configuration change event, so switches saved in the settings page take
+  effect without relying on the client configForms snapshot.
+- **Header actions.** Refresh is now an icon-only ghost `Button` with
+  `IconRefreshOutlineRegular` at 18 px, a localized tooltip and accessible
+  name, disabled while loading. Refresh and the settings gear share one
+  non-wrapping action group, refresh on the left and the gear last, both at the
+  default `md` size.
+- **Settings organization.** Independent switches moved to a dedicated
+  **Options** tab with labeled **Remote reading** and **Visible panels**
+  subsections; the **Remote** tab keeps only its numeric fields. All copy is
+  present in `en`, `pt`, `es` and `zh`.
+- **Sidebar provider selector.** The global sidebar footer renders a searchable
+  provider selector for the discovered accounts, using the health route's
+  display names. It shares `token-usage:account` with the page picker, notifies
+  the page through `token-usage:account-changed`, and stays hidden in the
+  collapsed rail.
+
+## 1.5.1 — 2026-12-16
+
+- **Panel empty state.** The all-panels-hidden message now appears only when
+  every panel switch is off. When some panels are enabled but have no data for
+  the selected account, the page shows a separate no-data message instead of an
+  empty body. Hiding only the quota windows on a quota-only OpenCode Go account
+  no longer claims that all panels are hidden.
+- **OpenCode Go usage URL.** The adapter builds
+  `https://<origin>/inference/go/v1/usage` from the provider origin, so a
+  configured base URL that already carries an inference path, a query string or
+  a fragment no longer duplicates the path.
+
+## 1.5.0 — 2026-12-16
+
+OpenCode Go alongside Command Code, with percentage quota meters.
+
+- **OpenCode Go account.** The `opencode-go` route is discovered by provider id
+  even when DSH has no `baseURL` for it, and a route with the official host and
+  path is recognized too. A plain OpenCode route is not mistaken for the Go
+  plan. Manual accounts receive the adapter defaults.
+- **Percentage quota.** The adapter reads
+  `GET https://opencode.ai/inference/go/v1/usage` and maps `rolling`, `weekly`
+  and `monthly` to the 5-hour, week and cycle cards with reset time and the
+  `rate-limited` state. Percentage plans never fabricate dollar windows, and
+  the meters show percentages, not dollar amounts.
+- **Local breakdown.** Calls through the DSH `opencode-go` route join the local
+  index. Their dollar value is an estimate from the public Go token prices and
+  is labelled as one. The meters remain visible when the account has no DSH
+  calls yet and the local breakdown shows a localized empty message.
+- **Account-scoped warnings.** A failed or stale remote reading travels in the
+  affected account's notes instead of a global summary note, and a last good
+  reading keeps its stale status on that account only. Percentage plans do not
+  write zero entries into the credit history.
+- **Payload.** Windows carry `unit` (`usd` or `percent`). Dollar windows keep
+  `usedUsd` and `capUsd`; percent windows carry `usedPercent` and `capPercent`.
+  Account views include `quotaUnit`. The bundled client is the only consumer.
+- **OpenCode Go price profile.** `pricing/opencode-go.json` is generated from
+  the public Go model list by `scripts/build-opencode-pricing.mjs`. Models with
+  cache-write TTLs or non-chat types stay unpriced and are listed in `skipped`.
+- **Attribution and tests.** The host port preserves Markus AI Assistant as the
+  author of the feature commit. Added adapter, discovery, summary, remote,
+  client and pricing tests, including the Node 22 timeout loop fix.
+
+## 1.4.0 — 2026-12-16
+
+- **Panel visibility.** The bundle settings page gains a Panels tab with seven
+  native switches: quota windows, period totals, purchased credit, MOAT, the
+  30-day series, the model table and the cycle history. Values live under
+  `panels` as volatile booleans and default to visible. The main panel
+  subscribes to the `configForms` namespace, so a save applies without a
+  reload. The header, provider picker, errors, scan state, empty state and
+  footer notes stay visible. When every content panel is hidden, the page
+  shows a localized message and keeps the settings gear.
+- **MOAT scope.** The MOAT card renders only for the Command Code account.
+- **Pricing builder path.** `scripts/build-pricing.mjs` now reads the moved
+  registry at `/app/data/internal-info/dsh-command-code-models/data/registry.json`
+  while still accepting `--source`. The regenerated Command Code profile
+  records the current path and preserves the MOAT section.
+
 ## 1.3.2 — 2026-12-16
 
 - **Volatile config handling.** Marking the settings fields volatile made the
