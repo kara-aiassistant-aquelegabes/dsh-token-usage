@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { discoverAccounts, discoverFromLoader } from '../lib/discovery.js';
+import { discoverAccounts, discoverFromLoader, refreshAccounts } from '../lib/discovery.js';
 
 const loader = {
   entries: () => [
@@ -202,4 +202,45 @@ test('a manual account overrides only the fields it really sets', () => {
   assert.equal(account.apiKeyEnv, 'OPENCODE_GO_API_KEY');
   assert.equal(account.plan, 'go');
   assert.equal(account.quotaUnit, 'percent');
+});
+
+test('refreshAccounts keeps the same list when the discovery did not change', () => {
+  const current = discoverFromLoader(ctx);
+  const first = current[0];
+  const changed = refreshAccounts(current, discoverFromLoader(ctx));
+  assert.equal(changed, false);
+  assert.equal(current.length, 1);
+  assert.equal(current[0], first);
+  assert.deepEqual(current[0].providers, ['command-code-goat', 'command-code-goat-claude']);
+});
+
+test('refreshAccounts picks up a route added after the first discovery, in place', () => {
+  let providers = {
+    'opencode-go': { apiKeyEnv: 'OPENCODE_GO_API_KEY' },
+  };
+  const liveCtx = {
+    get: () => ({ entries: () => [{ options: { config: { providers } } }] }),
+  };
+  const current = discoverFromLoader(liveCtx);
+  assert.deepEqual(current[0].providers, ['opencode-go']);
+
+  providers = {
+    ...providers,
+    'muse-ember': {
+      baseURL: 'https://opencode.ai/inference/go/openai/v1',
+      apiKeyEnv: 'OPENCODE_GO_API_KEY',
+    },
+  };
+  const changed = refreshAccounts(current, discoverFromLoader(liveCtx));
+  assert.equal(changed, true);
+  assert.equal(current.length, 1);
+  assert.equal(current[0].id, 'opencode-go');
+  assert.deepEqual(current[0].providers, ['muse-ember', 'opencode-go']);
+});
+
+test('refreshAccounts never clears a working list on an empty rediscovery', () => {
+  const current = discoverFromLoader(ctx);
+  assert.equal(refreshAccounts(current, []), false);
+  assert.equal(current.length, 1);
+  assert.deepEqual(current[0].providers, ['command-code-goat', 'command-code-goat-claude']);
 });
