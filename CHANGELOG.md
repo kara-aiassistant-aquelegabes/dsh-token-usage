@@ -4,6 +4,15 @@ Every release is an annotated tag `v<version>` with a GitHub Release whose notes
 come from the matching section of this file. The profile pins
 `github:owner/repo#v<version>`, so the running code is always a named release.
 
+## 1.6.2 — 2026-12-20
+
+- **Provider routes added after mount.** The summary and health routes now
+  rediscover accounts from the live provider configuration on every request.
+  A route added while DSH keeps running enters its owning account on the next
+  request, with the account price profile applied, and the pricer rebuilds
+  only when the discovered set changes. An empty or failed rediscovery keeps
+  the accounts already in memory.
+
 ## 1.6.1 — 2026-12-16
 
 - **Provider selector in the usage page.** The selector added in 1.6.0 left the

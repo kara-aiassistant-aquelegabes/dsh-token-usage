@@ -54,6 +54,12 @@ provider. The credential name comes from that route's `apiKeyEnv` (with
 `OPENCODE_API_KEY` as the OpenCode fallback), so the plugin never owns a route
 list or a key value.
 
+Discovery repeats on every summary and health request, so a provider route
+added while DSH keeps running enters its owning account on the next request
+without a plugin reload or a restart. The price profiles rebuild only when
+the discovered account set actually changes, and an empty or failed
+rediscovery keeps the accounts already in memory.
+
 The row below the bundle can stay empty:
 
 ```yaml
