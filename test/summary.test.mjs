@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildSummary } from '../lib/summary.js';
 import { createPricer } from '../lib/pricing.js';
+import { discoverFromLoader, refreshAccounts } from '../lib/discovery.js';
 
 const PROFILE_DIR = new URL('../pricing/', import.meta.url);
 const NOW = Date.UTC(2026, 10, 27, 16, 0); // 13:00 in Sao Paulo
@@ -430,4 +431,54 @@ test('the summary carries normalized panel visibility from the config', () => {
     models: false,
     cycles: true,
   });
+});
+
+test('a route added after mount is priced under its own account after a refresh', () => {
+  let providers = {
+    'command-code-goat': {
+      baseURL: 'https://api.commandcode.ai/provider/v1',
+      apiKeyEnv: 'COMMAND_CODE_GOAT_API_KEY',
+    },
+    'opencode-go': { apiKeyEnv: 'OPENCODE_GO_API_KEY' },
+  };
+  const liveCtx = { get: () => ({ entries: () => [{ options: { config: { providers } } }] }) };
+  const accounts = discoverFromLoader(liveCtx);
+  assert.equal(accounts.length, 2);
+
+  const museRow = row('m9', NOW - 3_600_000, 'muse-ember-1.1', { provider: 'muse-ember' });
+  const offline = { status: 'disabled', fetchedAt: null, accounts: {}, errors: {} };
+  const view = (list, pricerFor) =>
+    buildSummary({
+      rows: [museRow],
+      config: { timeZone: 'America/Sao_Paulo', accounts: list },
+      pricer: pricerFor,
+      remote: offline,
+      scan,
+      now: NOW,
+      accounts: list,
+    });
+
+  const before = view(accounts, createPricer(PROFILE_DIR, accounts));
+  assert.deepEqual(before.unpricedModels, ['muse-ember-1.1']);
+  const ccBefore = before.accounts.find((account) => account.id === 'command-code');
+  assert.equal(ccBefore.modelsByPeriod.all[0].model, 'muse-ember-1.1');
+  assert.equal(ccBefore.modelsByPeriod.all[0].usd, null);
+
+  providers = {
+    ...providers,
+    'muse-ember': {
+      baseURL: 'https://opencode.ai/inference/go/openai/v1',
+      apiKeyEnv: 'OPENCODE_GO_API_KEY',
+    },
+  };
+  assert.equal(refreshAccounts(accounts, discoverFromLoader(liveCtx)), true);
+
+  const after = view(accounts, createPricer(PROFILE_DIR, accounts));
+  assert.deepEqual(after.unpricedModels, []);
+  const open = after.accounts.find((account) => account.id === 'opencode-go');
+  assert.deepEqual(open.providers, ['muse-ember']);
+  const model = open.modelsByPeriod.all.find((item) => item.model === 'muse-ember-1.1');
+  assert.ok(model, 'the Muse row landed on the OpenCode account');
+  assert.ok(model.usd > 0);
+  assert.equal(model.unpriced, 0);
 });
