@@ -141,3 +141,57 @@ test('the summary carries the account metadata the provider picker needs', async
   assert.equal(account.hasUsage, false);
   assert.deepEqual(account.cycles, []);
 });
+
+test('the handler refreshes accounts before the health route', async () => {
+  const accounts = [{ ...ACCOUNTS[0], providers: ['p'] }];
+  let calls = 0;
+  const res = response();
+  await createRouteHandler(
+    deps({
+      accounts,
+      config: { timeZone: 'America/Sao_Paulo', accounts },
+      refreshAccounts: () => {
+        calls += 1;
+        accounts[0].providers = ['extra', 'p'];
+      },
+    }),
+  )(request({ url: '/token-usage/health' }), res);
+  assert.equal(res.statusCode, 200);
+  assert.equal(calls, 1);
+  assert.deepEqual(JSON.parse(res.body).accounts[0].providers, ['extra', 'p']);
+});
+
+test('the handler refreshes accounts before the summary', async () => {
+  const accounts = [{ ...ACCOUNTS[0], providers: ['p'] }];
+  let calls = 0;
+  const res = response();
+  await createRouteHandler(
+    deps({
+      accounts,
+      config: { timeZone: 'America/Sao_Paulo', accounts },
+      refreshAccounts: () => {
+        calls += 1;
+      },
+    }),
+  )(request(), res);
+  assert.equal(res.statusCode, 200);
+  assert.equal(calls, 1);
+  assert.equal(JSON.parse(res.body).accounts[0].id, 'cc');
+});
+
+test('a failing account refresh still serves the cached accounts', async () => {
+  const warnings = [];
+  const res = response();
+  await createRouteHandler(
+    deps({
+      logger: { warn: (message) => warnings.push(message) },
+      refreshAccounts: () => {
+        throw new Error('loader boom');
+      },
+    }),
+  )(request(), res);
+  assert.equal(res.statusCode, 200);
+  assert.equal(JSON.parse(res.body).accounts[0].id, 'cc');
+  assert.equal(warnings.some((message) => message.includes('account refresh failed')), true);
+  assert.equal(res.body.includes('loader boom'), false);
+});
